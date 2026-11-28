@@ -175,6 +175,12 @@ releaseKeyPassword=...
 Without them `./gradlew :app:assembleRelease` produces an unsigned APK, which
 is what CI wants.
 
+The key the v0.1.0 release was built with lives at
+`~/.keys/meditate-and-note-release.jks` (outside the repo), its password in
+`~/.gradle/gradle.properties`. It is the future Play upload key: back up both
+the file and the password (password manager plus one encrypted copy) before
+publishing another build — losing them requires a Google upload-key reset.
+
 The Android app builds with `./gradlew :app:assembleDebug` and its tests with
 `./gradlew :app:testDebugUnitTest` and `:app:connectedDebugAndroidTest`. The
 Gradle daemon runs on Java 17 (`Android/gradle/gradle-daemon-jvm.properties`)
