@@ -164,12 +164,17 @@ extension RootContainer {
                 }
                 .tag(TabDestination.meditations)
 
-                NavigationContainer(parentRouter: router, tab: .reading) {
-                    LibraryView(viewModel: container.makeLibraryViewModel())
+                NavigationContainer(parentRouter: router, tab: .settings) {
+                    SettingsView(
+                        animationSettings: container.animationSettings,
+                        soundSettings: container.soundSettings,
+                        reminderManager: container.reminderManager,
+                        container: container
+                    )
                         .environment(themeManager)
                         .toolbar(.hidden, for: .tabBar)
                 }
-                .tag(TabDestination.reading)
+                .tag(TabDestination.settings)
             }
             .ignoresSafeArea(.container, edges: .all)
 

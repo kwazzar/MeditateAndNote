@@ -61,7 +61,7 @@ enum TabDestination: String, Hashable {
     case home
     case notes
     case meditations
-    case reading
+    case settings
 }
 
 enum SheetDestination: Hashable, CustomStringConvertible {

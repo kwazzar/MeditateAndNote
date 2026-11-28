@@ -33,11 +33,6 @@ struct MainView: View {
 
             meditateButton
                 .scaleEffect(isLandscape ? 0.7 : 1)
-
-            settingsButton
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(.bottom, isLandscape ? 52 : 80)
-                .padding(.trailing, 26)
         }
     }
 }
