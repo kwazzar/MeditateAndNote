@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.WavingHand
 import androidx.compose.material3.AlertDialog
@@ -78,6 +79,11 @@ import android.content.pm.PackageManager
 
 /** Mirrors the iOS weekdaySymbols order: index = weekday - 1, Sunday = 1. */
 private val weekdaySymbols = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
+
+// shortcut: hardcoded GitHub Release URL — bump it (and the release tag) whenever
+// a new APK is published; replace with a Play/App Store link when one exists.
+private const val AppDownloadUrl =
+    "https://github.com/kwazzar/MeditateAndNote/releases/download/v0.1.0/app-release.apk"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -230,6 +236,45 @@ fun SettingsScreen(
                     onVolumeChange = viewModel::setVolume,
                 )
                 AIDraftSettingsSection()
+
+                // "Share app" mirrors the iOS Settings: a row that opens the
+                // system share sheet with the APK download link.
+                SectionCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable {
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    context.getString(R.string.share_app_message, AppDownloadUrl),
+                                )
+                            }
+                            context.startActivity(
+                                Intent.createChooser(intent, context.getString(R.string.share_app)),
+                            )
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.Filled.Share,
+                            contentDescription = null,
+                            tint = MnTheme.streakActiveMeditation,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.share_app),
+                                color = MnTheme.textPrimary,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                stringResource(R.string.share_app_hint),
+                                color = MnTheme.textSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
 
                 if (isDebuggable(context)) {
                     SectionCard {
