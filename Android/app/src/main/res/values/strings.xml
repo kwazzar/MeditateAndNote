@@ -160,6 +160,7 @@
     <!-- Reading tab + reader -->
     <string name="reading">Reading</string>
     <string name="library">Library</string>
+    <string name="library_hint">Import and read .fb2, .epub or .txt books</string>
     <string name="import_book">Import</string>
     <string name="no_books_yet">No books yet</string>
     <string name="no_books_hint">Import .fb2, .epub or .txt files to start reading</string>

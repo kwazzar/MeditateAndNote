@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -54,7 +55,9 @@ import com.mn.android.R
 import com.mn.android.application.container.AppContainer
 import com.mn.android.domain.book.BookId
 import com.mn.android.presentation.reading.viewmodel.LibraryViewModel
+import com.mn.android.presentation.theme.ui.MnBackButton
 import com.mn.android.presentation.theme.ui.MnBackground
+import com.mn.android.presentation.theme.ui.MnTheme
 import kotlinx.coroutines.launch
 
 /**
@@ -95,6 +98,7 @@ internal fun documentName(context: android.content.Context, uri: android.net.Uri
 
 @Composable
 fun LibraryScreen(
+    onBack: () -> Unit,
     onOpenBook: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -187,11 +191,13 @@ fun LibraryScreen(
                 .align(Alignment.TopCenter),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            MnBackButton(onClick = onBack)
+            Spacer(Modifier.width(12.dp))
             Text(
                 stringResource(R.string.library),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+                color = MnTheme.textPrimary,
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = { importer.launch(arrayOf("*/*")) }) {

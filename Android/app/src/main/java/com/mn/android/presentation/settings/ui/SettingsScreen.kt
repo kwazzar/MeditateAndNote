@@ -24,6 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Share
@@ -92,6 +93,7 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onShowOnboarding: () -> Unit,
     onShowPaywall: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: SettingsViewModel = AppContainer.makeSettingsViewModel(LocalContext.current),
 ) {
     val context = LocalContext.current
@@ -237,6 +239,34 @@ fun SettingsScreen(
                     onVolumeChange = viewModel::setVolume,
                 )
                 AIDraftSettingsSection()
+
+                // "Library" opens the reading list: iOS keeps it out of the tab
+                // bar, so it lives here as a row that pushes the library screen.
+                SectionCard {
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClick = onOpenLibrary),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.MenuBook,
+                            contentDescription = null,
+                            tint = MnTheme.streakActiveMeditation,
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.library),
+                                color = MnTheme.textPrimary,
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                            Text(
+                                stringResource(R.string.library_hint),
+                                color = MnTheme.textSecondary,
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
 
                 // "Share app" mirrors the iOS Settings: a row that opens the
                 // system share sheet with the APK download link.

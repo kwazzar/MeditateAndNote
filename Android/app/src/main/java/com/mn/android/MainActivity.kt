@@ -30,10 +30,11 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Article
 import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -311,7 +312,17 @@ private fun MnNav() {
                         else navController.navigate("meditate")
                     },
                     onStreakDetail = { navController.navigate("streakDetail") },
-                    onSettings = { navController.navigate("settings") },
+                    // Settings is a tab: switch to it like the tab bar does
+                    // (popUpTo start + restoreState), not push on top of Home.
+                    onSettings = {
+                        navController.navigate("settings") {
+                            popUpTo(navController.graph.findStartDestination().id) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                     onNewNote = { navController.navigate("newNote") },
                 )
             }
@@ -336,6 +347,9 @@ private fun MnNav() {
                         navController.navigate("onboarding")
                     },
                     onShowPaywall = { navController.navigate("paywall") },
+                    // iOS keeps the library out of the tab bar; it is a
+                    // Settings row there, so it pushes the same screen here.
+                    onOpenLibrary = { navController.navigate("library") },
                 )
             }
             composable("paywall") {
@@ -354,9 +368,12 @@ private fun MnNav() {
                     onBack = { navController.popBackStack() },
                 )
             }
-            composable("reading") {
+            // Not a tab on iOS: reached from the Settings "Library" row, and
+            // the deep link below (a book file opened from the file manager).
+            composable("library") {
                 BookBlobStore.configure(LocalContext.current)
                 LibraryScreen(
+                    onBack = { navController.popBackStack() },
                     onOpenBook = { id -> navController.navigate("reader/$id") },
                 )
             }
@@ -395,14 +412,14 @@ private fun MnNav() {
     }
 }
 
-/** Bottom-bar tabs, mirroring the iOS `CustomTabBar` order: Notes, Home, Meditations. */
+/** Bottom-bar tabs, mirroring the iOS `CustomTabBar` order: Notes, Home, Meditations, Settings. */
 private data class TabItem(val route: String, val labelResourceId: Int, val icon: ImageVector)
 
 private val TabBarItems = listOf(
     TabItem("notes", R.string.notes, Icons.Filled.Article),
     TabItem("home", R.string.home, Icons.Outlined.Home),
     TabItem("meditate", R.string.meditations, Icons.Outlined.Eco),
-    TabItem("reading", R.string.reading, Icons.AutoMirrored.Filled.MenuBook),
+    TabItem("settings", R.string.settings, Icons.Outlined.Settings),
 )
 
 /** Tab roots only: pushed screens (settings, breathing, editor) go full-screen. */
