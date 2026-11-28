@@ -16,13 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -66,8 +64,7 @@ import java.util.Locale
 
 /**
  * Port of the iOS MainView home tab: StreakHeaderView (streak count + the
- * last-7-days grid), the note-reminder banner, the Meditate entry point and
- * the Settings button.
+ * last-7-days grid), the note-reminder banner and the Meditate entry point.
  *
  * Data comes from the Swift snapshot through [StreakRepository]; the JSON
  * itself is never parsed in Kotlin.
@@ -76,7 +73,6 @@ import java.util.Locale
 fun HomeScreen(
     onMeditate: () -> Unit,
     onStreakDetail: () -> Unit,
-    onSettings: () -> Unit,
     onNewNote: () -> Unit,
     repository: StreakRepository = AppContainer.getStreakRepository(),
 ) {
@@ -132,16 +128,6 @@ fun HomeScreen(
                     indication = null,
                     onClick = onMeditate,
                 ),
-        )
-
-        // The Scaffold already reserves the tab bar's height, so the capsule
-        // only needs a small gap above it — the iOS 80 pt bottom padding is
-        // for a tab bar that floats over the content.
-        SettingsButton(
-            onClick = onSettings,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = 12.dp, end = 26.dp),
         )
     }
 }
@@ -264,32 +250,6 @@ private fun NoteReminderBanner(onNewNote: () -> Unit) {
             contentDescription = null,
             tint = MnTheme.streakIndicator,
             modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-// MARK: - Settings
-
-@Composable
-internal fun SettingsButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    // iOS MainView's Settings button: `.font(.headline)` in a 40pt frame plus
-    // 5pt padding (50pt tall), a capsule with `.shadow(gray 0.3, radius: 5)` and
-    // a 1pt `dividerColor` hairline. Same capsule as NoteMenu's Add Note.
-    Row(
-        modifier
-            .height(50.dp)
-            .shadow(8.dp, CircleShape)
-            .background(MnTheme.cardBackground, CircleShape)
-            .border(1.dp, MnTheme.divider, CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(R.string.settings),
-            color = MnTheme.textPrimary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.SemiBold,
         )
     }
 }

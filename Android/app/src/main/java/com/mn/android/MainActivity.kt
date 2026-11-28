@@ -312,17 +312,6 @@ private fun MnNav() {
                         else navController.navigate("meditate")
                     },
                     onStreakDetail = { navController.navigate("streakDetail") },
-                    // Settings is a tab: switch to it like the tab bar does
-                    // (popUpTo start + restoreState), not push on top of Home.
-                    onSettings = {
-                        navController.navigate("settings") {
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true
-                            }
-                            launchSingleTop = true
-                            restoreState = true
-                        }
-                    },
                     onNewNote = { navController.navigate("newNote") },
                 )
             }
