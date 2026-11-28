@@ -80,10 +80,11 @@ import android.content.pm.PackageManager
 /** Mirrors the iOS weekdaySymbols order: index = weekday - 1, Sunday = 1. */
 private val weekdaySymbols = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
 
-// shortcut: hardcoded GitHub Release URL — bump it (and the release tag) whenever
-// a new APK is published; replace with a Play/App Store link when one exists.
+// The /latest/download/ form always resolves to the newest release, so there is
+// nothing to bump per release. Keep the asset filename (app-release.apk) stable.
+// Replace with a Play/App Store link when one exists.
 private const val AppDownloadUrl =
-    "https://github.com/kwazzar/MeditateAndNote/releases/download/v0.1.0/app-release.apk"
+    "https://github.com/kwazzar/MeditateAndNote/releases/latest/download/app-release.apk"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
