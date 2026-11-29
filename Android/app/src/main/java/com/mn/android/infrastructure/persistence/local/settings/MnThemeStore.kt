@@ -35,6 +35,10 @@ object MnThemeStore : ThemeSelectionStore {
     override var selected: MainTheme
         get() = MainTheme.fromStorageKey(prefs?.getString(KEY, null))
         set(value) {
-            prefs?.edit()?.putString(KEY, value.storageKey)?.apply()
+            // commit, not apply: the theme is picked once and must survive the
+            // user swiping the app away right after the tap — the async flush
+            // can take seconds under the startup load and dies with the
+            // process. The neighbours use apply(); a lost theme is visible.
+            prefs?.edit()?.putString(KEY, value.storageKey)?.commit()
         }
 }

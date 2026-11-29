@@ -43,8 +43,19 @@ class MnThemeManager(
     /** Whether the `pro` entitlement is active. No provider → nothing is locked. */
     private val isPro: () -> Boolean = { true },
 ) {
-    var theme: MainTheme by mutableStateOf(initial)
+    /**
+     * The active theme: [initial] clamped for rendering only — the
+     * persisted pick is left intact, so a pro user whose entitlement cache
+     * lagged at launch keeps the premium pick instead of having it
+     * overwritten. iOS `ThemeManager.init` behaves the same (`didSet`
+     * doesn't fire in init); only a genuine revoke writes the free default.
+     */
+    var theme: MainTheme by mutableStateOf(clamp(initial))
         private set
+
+    /** The stored pick clamped for rendering; never writes the store. */
+    private fun clamp(theme: MainTheme): MainTheme =
+        if (isLocked(theme)) MainTheme.DARK_ZEN else theme
 
     /**
      * True when the theme needs premium and the entitlement isn't active.

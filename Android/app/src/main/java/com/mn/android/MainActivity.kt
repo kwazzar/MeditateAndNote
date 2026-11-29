@@ -102,6 +102,7 @@ import com.mn.android.presentation.reading.ui.ReaderScreen
 import com.mn.android.presentation.onboarding.ui.OnboardingScreen
 import com.mn.android.presentation.paywall.ui.PaywallScreen
 import com.mn.android.presentation.streak.ui.StreakDetailScreen
+import com.mn.android.presentation.theme.ui.MnBackground
 import com.mn.android.presentation.theme.ui.MnThemeProvider
 import com.mn.android.presentation.theme.ui.MnTheme
 import com.mn.android.presentation.theme.ui.rememberMnThemeManager
@@ -130,15 +131,35 @@ class MainActivity : ComponentActivity() {
         setContent {
             val themeManager = rememberMnThemeManager()
             val context = LocalContext.current
-            val subscriptionManager = remember(context) { SubscriptionScope.manager(context) }
-            val status by subscriptionManager.status.collectAsStateWithLifecycle()
-            val isPro = status.isActive(Entitlement.PRO)
 
-            // A revoked entitlement takes the premium theme and the premium
-            // animation style with it - the same clamp iOS does in
-            // `ThemeManager` / `AnimationSettings` when the status changes.
-            LaunchedEffect(isPro) {
-                if (!isPro) {
+            // The entitlement is refreshed once per launch: the cached status
+            // is only a fast path, the billing provider decides. A failure
+            // keeps the last known status - it never grants anything on its
+            // own.
+            //
+            // The premium theme and animation style are clamped against this
+            // authoritative result - never the cached status the manager
+            // starts with. A cold cache used to clamp at first composition
+            // and overwrite the stored premium pick, so a paying user
+            // relaunching the app lost the theme until they picked it again.
+            // iOS clamps at init against RevenueCat's synchronous cache and
+            // persists only on a real revoke; the manager's construction
+            // clamp here is display-only, so a genuine lapse still reaches
+            // the store.
+            LaunchedEffect(Unit) {
+                val status = runCatching {
+                    SubscriptionScope.manager(context).refresh()
+                }.getOrNull() ?: return@LaunchedEffect
+                if (status.isActive(Entitlement.PRO)) {
+                    // The construction clamp was display-only: the stored
+                    // premium pick is legal again - restore it rather than
+                    // wait for a relaunch. Reads the store, so a pick made
+                    // during the refresh window is not clobbered.
+                    themeManager.select(AppContainer.getThemeSelection(context).selected)
+                } else {
+                    // A revoked entitlement takes the premium theme and the
+                    // premium animation style with it, the runtime clamp iOS
+                    // does on `.subscriptionChanged`.
                     if (themeManager.theme.isPremium) themeManager.select(MainTheme.DARK_ZEN)
                     val animationStyle = AppContainer.getAnimationStyle(context)
                     if (animationStyle.style.isPremium) {
@@ -239,14 +260,6 @@ private fun MnNav() {
         showsLaunch = false
     }
 
-    // The entitlement is refreshed once per launch: the cached status is only
-    // a fast path, the billing provider decides. A failure keeps the last
-    // known status - it never grants anything on its own.
-    val subscriptionContext = LocalContext.current
-    LaunchedEffect(Unit) {
-        runCatching { SubscriptionScope.manager(subscriptionContext).refresh() }
-    }
-
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
@@ -255,8 +268,15 @@ private fun MnNav() {
     }
 
     Box(Modifier.fillMaxSize()) {
+        // The theme's gradient is the window-wide backdrop, like iOS
+        // `RootContainer`: every screen's own MnBackground() sits on top of
+        // it, and the areas Compose doesn't cover — the gesture zone behind
+        // the floating tab bar — show the gradient too. With a Scaffold
+        // container here instead, that zone showed `gradient.first()` flat
+        // (cream on softDawn, mint on breathing) under a gradient screen.
+        MnBackground()
         Scaffold(
-        containerColor = MnTheme.background,
+        containerColor = Color.Transparent,
         // The tab bar reserves the navigation bar inset itself, so the tab
         // routes must not reserve it a second time — otherwise the content
         // keeps a 34 dp gap above a bar that already floats above the gesture

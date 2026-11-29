@@ -202,14 +202,13 @@ object AppContainer {
         return MnThemeStore
     }
 
-    /** The settings screen: reminder, animation, sound, theme. */
+    /** The settings screen: reminder, animation, sound. */
     fun makeSettingsViewModel(context: Context): SettingsViewModel =
         SettingsViewModel(
             reminderStore = getReminderSettings(context),
             reminderScheduler = getReminderScheduler(context),
             soundVolume = getSoundVolume(context),
             animationStyleStore = getAnimationStyle(context),
-            themeStore = getThemeSelection(context),
         )
 
     /** Where the AI draft provider lives: the endpoint, the model and the key. */

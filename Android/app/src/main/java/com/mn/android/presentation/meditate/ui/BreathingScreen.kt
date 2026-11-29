@@ -67,9 +67,9 @@ import androidx.compose.ui.platform.LocalContext
 
 internal val phaseLabel = mapOf(
     "inhale" to "Inhale",
-    "holdAfterInhale" to "Hold",
+    "holdafterinhale" to "Hold",
     "exhale" to "Exhale",
-    "holdAfterExhale" to "Hold",
+    "holdafterexhale" to "Hold",
 )
 
 @Composable
@@ -77,7 +77,7 @@ internal fun phaseColor(d: String): Color {
     val dark = MnTheme.colors.isDark
     return when (d) {
         "inhale" -> if (dark) MnBreathing.inhaleDark else MnBreathing.inhaleLight
-        "holdAfterInhale" -> if (dark) MnBreathing.holdAfterInhaleDark else MnBreathing.holdAfterInhaleLight
+        "holdafterinhale" -> if (dark) MnBreathing.holdAfterInhaleDark else MnBreathing.holdAfterInhaleLight
         "exhale" -> if (dark) MnBreathing.exhaleDark else MnBreathing.exhaleLight
         else -> if (dark) MnBreathing.holdAfterExhaleDark else MnBreathing.holdAfterExhaleLight
     }

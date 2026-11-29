@@ -251,7 +251,9 @@ extension BreathingPhaseType {
         case .inhale: return "Inhale"
         case .holdAfterInhale: return "Hold"
         case .exhale: return "Exhale"
-        case .holdAfterExhale: return "Hold After Exhale"
+        // One word like the other phases - Android shows "Hold" for both
+        // holds, and a three-word title here read like placeholder text.
+        case .holdAfterExhale: return "Hold"
         }
     }
 }

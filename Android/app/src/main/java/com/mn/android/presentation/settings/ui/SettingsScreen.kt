@@ -72,6 +72,7 @@ import com.mn.android.application.subscription.SubscriptionScope
 import com.mn.android.domain.subscription.Entitlement
 import com.mn.android.domain.subscription.SubscriptionStatus
 
+import com.mn.android.presentation.theme.ui.LocalMnThemeManager
 import com.mn.android.presentation.theme.ui.MnBackButton
 import com.mn.android.presentation.theme.ui.MnBackground
 import com.mn.android.presentation.theme.ui.MnTheme
@@ -105,6 +106,10 @@ fun SettingsScreen(
     val isPro = status.isActive(Entitlement.PRO)
     val bypassPro by subscriptionManager.debugBypassPro.collectAsStateWithLifecycle()
 
+    // The theme has one observable owner, the same manager the whole tree
+    // reads colors from — no second copy in the ViewModel to drift from it.
+    val themeManager = LocalMnThemeManager.current
+
     // Observe the VM's state flows
     val enabled by viewModel.enabled.collectAsStateWithLifecycle()
     val hour by viewModel.hour.collectAsStateWithLifecycle()
@@ -112,7 +117,6 @@ fun SettingsScreen(
     val weekdays by viewModel.weekdays.collectAsStateWithLifecycle()
     val volume by viewModel.volume.collectAsStateWithLifecycle()
     val animationStyle by viewModel.animationStyle.collectAsStateWithLifecycle()
-    val themeSelection by viewModel.themeSelection.collectAsStateWithLifecycle()
     var showTimePicker by remember { mutableStateOf(false) }
 
 
@@ -231,8 +235,11 @@ fun SettingsScreen(
                 ThemeSection(
                     isPro = isPro,
                     onShowPaywall = onShowPaywall,
-                    themeSelection = themeSelection,
-                    onThemeSelectionChange = { viewModel.setThemeSelection(it) },
+                    themeSelection = themeManager.theme,
+                    // One write path: `select` moves the state every
+                    // MnTheme.* color reads and persists it through the
+                    // store — the same shape as iOS `themeManager.select`.
+                    onThemeSelectionChange = themeManager::select,
                 )
                 VolumeSection(
                     volume = volume,

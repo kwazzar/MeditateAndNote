@@ -8,7 +8,6 @@ import com.mn.android.domain.settings.ReminderSettings
 import com.mn.android.domain.settings.ReminderSettingsStore
 import com.mn.android.domain.settings.ReminderScheduler
 import com.mn.android.domain.settings.SoundVolumeStore
-import com.mn.android.domain.theme.ThemeSelectionStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,14 +17,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The settings screen's state: reminder, animation, sound, theme.
+ * The settings screen's state: reminder, animation, sound. The theme is
+ * owned by `MnThemeManager` — the observable the whole tree reads colors
+ * from — so it deliberately has no slice here.
  */
 class SettingsViewModel(
     private val reminderStore: ReminderSettingsStore,
     private val reminderScheduler: ReminderScheduler,
     private val soundVolume: SoundVolumeStore,
     private val animationStyleStore: AnimationStyleStore,
-    private val themeStore: ThemeSelectionStore,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
@@ -91,14 +91,5 @@ class SettingsViewModel(
     fun setAnimationStyle(style: AnimationStyle) {
         _animationStyle.value = style
         animationStyleStore.style = style
-    }
-
-    // The theme selection: backed by the store.
-    private val _themeSelection = MutableStateFlow(themeStore.selected)
-    val themeSelection: StateFlow<com.mn.android.domain.theme.model.MainTheme> = _themeSelection
-
-    fun setThemeSelection(theme: com.mn.android.domain.theme.model.MainTheme) {
-        _themeSelection.value = theme
-        themeStore.selected = theme
     }
 }
