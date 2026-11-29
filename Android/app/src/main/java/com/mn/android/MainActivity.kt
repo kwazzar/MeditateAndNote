@@ -81,9 +81,7 @@ import com.mn.android.data.NoteInsightBlobStore
 import com.mn.android.data.SessionBlobStore
 import com.mn.android.infrastructure.persistence.local.settings.OnboardingStore
 import com.mn.android.data.StreakSnapshotStore
-import com.mn.android.domain.events.DomainEvent
 import com.mn.android.domain.settings.AnimationStyle
-import com.mn.android.domain.events.DomainEventBus
 import com.mn.android.infrastructure.analytics.AppAnalytics
 import com.mn.android.infrastructure.platform.billing.BillingActivity
 import com.mn.android.presentation.home.ui.HomeScreen
@@ -247,7 +245,7 @@ private fun MnNav() {
             }.getOrNull()
         }
         if (imported != null) {
-            DomainEventBus.publish(DomainEvent.BookImported(imported.format))
+            // `book_imported` is published by the repository, next to the write.
             navController.navigate("reader/${imported.id.value}")
         }
     }
