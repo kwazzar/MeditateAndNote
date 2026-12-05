@@ -13,6 +13,8 @@ import SwiftUI
             switch destination {
             case .newNote:
                 NoteEditorView(viewModel: container.makeNoteEditorViewModel(noteId: nil))
+            case .newNoteAfterMeditation:
+                NoteEditorView(viewModel: container.makeNoteEditorViewModel(noteId: nil), closesToHome: true)
             case let .noteDetails(noteId):
                 NoteEditorView(viewModel: container.makeNoteEditorViewModel(noteId: noteId))
             case .meditation(_ : let meditation):

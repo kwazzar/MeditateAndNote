@@ -33,6 +33,9 @@ extension Destination: CustomStringConvertible {
 
 enum PushDestination: Hashable, Sendable, CustomStringConvertible {
     case newNote
+    /// Opened from the post-meditation "Well Done" screen: closing the note
+    /// goes to the home tab instead of back to that screen.
+    case newNoteAfterMeditation
     case noteDetails(noteId: NoteID)
     case meditation(_ meditation: Meditation)
     case meditationCompletion(meditation: Meditation, duration: MeditationDuration)
@@ -43,6 +46,8 @@ enum PushDestination: Hashable, Sendable, CustomStringConvertible {
         switch self {
         case .newNote:
             return ".newNote"
+        case .newNoteAfterMeditation:
+            return ".newNoteAfterMeditation"
         case let .noteDetails(noteId):
             return ".noteDetails(\(noteId))"
         case let .meditation(meditation):

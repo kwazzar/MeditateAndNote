@@ -13,7 +13,7 @@ extension TabDestination {
 extension PushDestination {
     var analyticsScreenName: String {
         switch self {
-        case .newNote: return "note_editor"
+        case .newNote, .newNoteAfterMeditation: return "note_editor"
         case .noteDetails: return "note_details"
         case .meditation: return "meditation"
         case .meditationCompletion: return "meditation_completion"

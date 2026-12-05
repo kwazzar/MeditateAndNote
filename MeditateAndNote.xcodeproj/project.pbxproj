@@ -94,6 +94,7 @@
 		AA000011202608200000000C /* DayCellView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA000012202608200000000C /* DayCellView.swift */; };
 		AA0000202026082100000001 /* StreakTrackerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000102026082000000008 /* StreakTrackerTests.swift */; };
 		AA0000202026082100000021 /* NoteMenuSemanticSearchUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000102026082200000001 /* NoteMenuSemanticSearchUITests.swift */; };
+		EE0000012026120500000001 /* MeditationCompletionNoteUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EE0000022026120500000002 /* MeditationCompletionNoteUITests.swift */; };
 		AA0000222026082600A10002 /* SoundPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000212026082600A10001 /* SoundPlayer.swift */; };
 		AA0000312026082700B10003 /* breath_hold_after_exhale.wav in Resources */ = {isa = PBXBuildFile; fileRef = AA0000302026082700B10002 /* breath_hold_after_exhale.wav */; };
 		AA00010120260902C00001 /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00010020260902C00002 /* SoundSettings.swift */; };
@@ -326,6 +327,7 @@
 		AA00000C2026082000000006 /* StreakDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakDetailView.swift; sourceTree = "<group>"; };
 		AA0000102026082000000008 /* StreakTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakTrackerTests.swift; sourceTree = "<group>"; };
 		AA0000102026082200000001 /* NoteMenuSemanticSearchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NoteMenuSemanticSearchUITests.swift; sourceTree = "<group>"; };
+		EE0000022026120500000002 /* MeditationCompletionNoteUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MeditationCompletionNoteUITests.swift; sourceTree = "<group>"; };
 		AA000012202608200000000C /* DayCellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayCellView.swift; sourceTree = "<group>"; };
 		AA0000202026082100000002 /* MeditateAndNoteTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MeditateAndNoteTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AA0000202026082100000020 /* MeditateAndNoteUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MeditateAndNoteUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -670,6 +672,7 @@
 			children = (
 				AA0000102026082200000001 /* NoteMenuSemanticSearchUITests.swift */,
 				C00E06D0C092765C945D65E5 /* AIDraftGroundingUITests.swift */,
+				EE0000022026120500000002 /* MeditationCompletionNoteUITests.swift */,
 			);
 			path = MeditateAndNoteUITests;
 			sourceTree = "<group>";
@@ -1179,6 +1182,7 @@
 			files = (
 				AA0000202026082100000021 /* NoteMenuSemanticSearchUITests.swift in Sources */,
 				773D35FA1B69B2EDB1101E2A /* AIDraftGroundingUITests.swift in Sources */,
+				EE0000012026120500000001 /* MeditationCompletionNoteUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

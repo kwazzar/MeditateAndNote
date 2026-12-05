@@ -8,7 +8,11 @@ import MeditateAndNoteCore
 
 struct NoteEditorView: View {
     @State var viewModel: NoteEditorViewModel
+    /// Set when the note was opened from the post-meditation screen, where
+    /// leaving the note must land on Home rather than the "Well Done" screen.
+    var closesToHome = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(Router.self) private var router
     @Environment(ThemeManager.self) private var themeManager
     @Environment(\.appContainer) private var container
 
@@ -58,7 +62,7 @@ struct NoteEditorView: View {
             Button("Delete", role: .destructive) {
                 Task {
                     await viewModel.delete()
-                    dismiss()
+                    close()
                 }
             }
             Button("Cancel", role: .cancel) {}
@@ -268,12 +272,24 @@ private extension NoteEditorView {
             .safeAreaInsets ?? .zero
     }
 
+    // MARK: - Close
+
+    /// Normally pops one level; a note opened from the post-meditation screen
+    /// goes to Home instead of back to "Well Done".
+    func close() {
+        if closesToHome {
+            router.navigate(to: .tab(.home))
+        } else {
+            dismiss()
+        }
+    }
+
     // MARK: - Top Bar
     var topBar: some View {
         HStack {
             Button(action: {
                 Task { await viewModel.save() }
-                dismiss()
+                close()
             }) {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .semibold))
@@ -410,10 +426,12 @@ enum SuggestionState {
 #Preview("Portrait", traits: .portrait) {
     NoteEditorView(viewModel: AppContainer().makeNoteEditorViewModel())
         .environment(ThemeManager())
+        .environment(Router.previewRouter())
 }
 
 #Preview("Landscape", traits: .landscapeLeft) {
     NoteEditorView(viewModel: AppContainer().makeNoteEditorViewModel())
         .environment(ThemeManager())
+        .environment(Router.previewRouter())
 }
 

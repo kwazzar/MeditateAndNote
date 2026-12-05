@@ -247,6 +247,7 @@ final class DestinationTests: XCTestCase {
         let noteId = NoteID()
         let sample = Meditation(id: "m1", title: "Calm", breathingStyle: .box)
         XCTAssertEqual(PushDestination.newNote.description, ".newNote")
+        XCTAssertEqual(PushDestination.newNoteAfterMeditation.description, ".newNoteAfterMeditation")
         XCTAssertEqual(PushDestination.noteDetails(noteId: noteId).description, ".noteDetails(\(noteId))")
         XCTAssertEqual(PushDestination.streakDetail.description, ".streakDetail")
         XCTAssertEqual(PushDestination.settings.description, ".settings")

@@ -403,7 +403,13 @@ private fun MnNav() {
                     meditationId = id,
                     onDone = { navController.popBackStack("home", inclusive = false) },
                     onBack = { navController.popBackStack() },
-                    onWriteNote = { navController.navigate("newNote") },
+                    // The note replaces the finished session: leaving it goes
+                    // home, not back to the "Well Done" screen.
+                    onWriteNote = {
+                        navController.navigate("newNote") {
+                            popUpTo("home") { inclusive = false }
+                        }
+                    },
                 )
             }
         }

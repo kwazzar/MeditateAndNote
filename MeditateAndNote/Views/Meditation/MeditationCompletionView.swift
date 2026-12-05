@@ -78,7 +78,7 @@ private extension MeditationCompletionView {
     var actionButtons: some View {
         VStack(spacing: 12) {
             Button(action: {
-                router.navigate(to: .push(.newNote))
+                router.navigate(to: .push(.newNoteAfterMeditation))
             }) {
                 HStack(spacing: 8) {
                     Image(systemName: "square.and.pencil")
