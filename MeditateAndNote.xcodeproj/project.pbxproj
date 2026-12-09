@@ -9,6 +9,9 @@
 /* Begin PBXBuildFile section */
 		01028B003F0E4B6097568B82 /* RemoteLLMDraftServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78650882AD04E53917624CF /* RemoteLLMDraftServiceTests.swift */; };
 		RF0000A12026120900000001 /* ReflectionConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000002 /* ReflectionConversationTests.swift */; };
+		RF0000A12026120900000007 /* ReflectionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000008 /* ReflectionManagerTests.swift */; };
+		RF0000A12026120900000003 /* InMemoryReflectionConversationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */; };
+		RF0000A12026120900000005 /* ReflectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000006 /* ReflectionManager.swift */; };
 		096B78E3E88B87EA5E3E59B7 /* UserDefaultsReminderSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C20BEA552DE5FA2D6680E4 /* UserDefaultsReminderSettingsStore.swift */; };
 		0C0F1F1900000000000000C2 /* UserDefaultsAIDraftQuotaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F1F1900000000000000C1 /* UserDefaultsAIDraftQuotaStore.swift */; };
 		0C0F1F1900000000000000C4 /* PaywallPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F1F1900000000000000C3 /* PaywallPresenter.swift */; };
@@ -328,6 +331,9 @@
 		AA00000C2026082000000006 /* StreakDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakDetailView.swift; sourceTree = "<group>"; };
 		AA0000102026082000000008 /* StreakTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakTrackerTests.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000002 /* ReflectionConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionConversationTests.swift; sourceTree = "<group>"; };
+		RF0000A12026120900000008 /* ReflectionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionManagerTests.swift; sourceTree = "<group>"; };
+		RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryReflectionConversationStore.swift; sourceTree = "<group>"; };
+		RF0000A12026120900000006 /* ReflectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionManager.swift; sourceTree = "<group>"; };
 		AA0000102026082200000001 /* NoteMenuSemanticSearchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NoteMenuSemanticSearchUITests.swift; sourceTree = "<group>"; };
 		EE0000022026120500000002 /* MeditationCompletionNoteUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MeditationCompletionNoteUITests.swift; sourceTree = "<group>"; };
 		AA000012202608200000000C /* DayCellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayCellView.swift; sourceTree = "<group>"; };
@@ -698,6 +704,7 @@
 			children = (
 				AA0000102026082000000008 /* StreakTrackerTests.swift */,
 				RF0000A12026120900000002 /* ReflectionConversationTests.swift */,
+				RF0000A12026120900000008 /* ReflectionManagerTests.swift */,
 				DD0000012026082800000001 /* CoreDataManagerTests.swift */,
 				DD0000022026082800000002 /* CoreDataNoteDataSourceTests.swift */,
 				DD0000032026082800000003 /* CoreDataSessionStoreTests.swift */,
@@ -817,8 +824,17 @@
 				BR0000012026102100000207 /* CoreDataBookStore.swift */,
 				BR0000012026102100000208 /* BookFileStorage.swift */,
 				BR0000052026102200000203 /* CoreDataBookmarkStore.swift */,
+				RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */,
 			);
 			path = Persistence;
+			sourceTree = "<group>";
+		};
+		RF0000A12026120900000009 /* Reflection */ = {
+			isa = PBXGroup;
+			children = (
+				RF0000A12026120900000006 /* ReflectionManager.swift */,
+			);
+			path = Reflection;
 			sourceTree = "<group>";
 		};
 		E31DE9A32E6C84EA00C330DC /* MeditationSelect */ = {
@@ -985,6 +1001,7 @@
 				28418663D622F46F427B6E65 /* AI */,
 				BR0000032026102100000002 /* Books */,
 				C74456A2DA40AE96AB576A60 /* Analytics */,
+				RF0000A12026120900000009 /* Reflection */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -1247,6 +1264,7 @@
 				B85257FB98900C564E37CE21 /* PaywallViewModelTests.swift in Sources */,
 				3477A5412D77DAF1FE9BC58A /* AnalyticsEventMapperTests.swift in Sources */,
 				RF0000A12026120900000001 /* ReflectionConversationTests.swift in Sources */,
+				RF0000A12026120900000007 /* ReflectionManagerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1324,6 +1342,8 @@
 				E3FDF77C2ED0CE0F00ACD847 /* MeditationInfoScroll.swift in Sources */,
 				CC0000012026082800000005 /* CoreDataManager.swift in Sources */,
 				CC0000022026082800000006 /* CoreDataNoteDataSource.swift in Sources */,
+				RF0000A12026120900000003 /* InMemoryReflectionConversationStore.swift in Sources */,
+				RF0000A12026120900000005 /* ReflectionManager.swift in Sources */,
 				CC0000032026082800000007 /* CoreDataSessionStore.swift in Sources */,
 				CC0000042026082800000008 /* CoreDataStreakStore.swift in Sources */,
 				992C2F67A6302B0D79342F66 /* MeditationCompletionView.swift in Sources */,
