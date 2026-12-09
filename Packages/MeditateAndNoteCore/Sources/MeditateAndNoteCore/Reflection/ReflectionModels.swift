@@ -77,7 +77,7 @@ public struct NoteProposal: Codable, Hashable, Sendable {
 
 // MARK: - ReflectionConversationError
 
-public enum ReflectionConversationError: Error, Equatable {
+public enum ReflectionConversationError: Error, Equatable, Sendable {
     /// A saved conversation is immutable.
     case conversationSaved
     /// More than `ReflectionConversation.maxModelFollowUps` model messages.
@@ -162,9 +162,10 @@ public struct ReflectionConversation: Identifiable, Codable, Hashable, Sendable 
         updatedAt = date
     }
 
-    public mutating func recordToolTrace(_ trace: ReflectionToolTrace) throws {
+    public mutating func recordToolTrace(_ trace: ReflectionToolTrace, at date: Date = .now) throws {
         guard status == .active else { throw ReflectionConversationError.conversationSaved }
         toolTraces.append(trace)
+        updatedAt = date
     }
 
     public mutating func setProposal(body: String, at date: Date = .now) throws {

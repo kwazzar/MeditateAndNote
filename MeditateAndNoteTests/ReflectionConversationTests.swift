@@ -76,9 +76,12 @@ final class ReflectionConversationTests: XCTestCase {
         XCTAssertEqual(conversation.messages.last?.role, .user)
         XCTAssertEqual(conversation.updatedAt, t1)
 
-        try conversation.recordToolTrace(trace(callID: "tool-1"))
+        try conversation.recordToolTrace(trace(callID: "tool-1"), at: t2)
         XCTAssertEqual(conversation.toolTraces.count, 1)
         XCTAssertEqual(conversation.toolTraces.first?.callID, "tool-1")
+        // A trace counts as activity: updatedAt moves, no message is added.
+        XCTAssertEqual(conversation.updatedAt, t2)
+        XCTAssertEqual(conversation.messages.count, 2)
 
         try conversation.appendModelMessage(callID: "call-1", text: "What felt easiest?", at: t2)
         XCTAssertEqual(conversation.messages.count, 3)
@@ -161,6 +164,16 @@ final class ReflectionConversationTests: XCTestCase {
         XCTAssertEqual(conversation.messages.count, 3)
         XCTAssertEqual(conversation.messages.last?.text, "Thanks for sharing that.")
         XCTAssertEqual(conversation.messages.last?.sourceCallID, "call-retry")
+    }
+
+    // MARK: - Proposal overwrite while active
+
+    func testLatestProposalWinsWhileActive() async throws {
+        var conversation = makeConversation()
+        try conversation.setProposal(body: "First draft", at: t1)
+        try conversation.setProposal(body: "Second draft", at: t2)
+        XCTAssertEqual(conversation.proposal?.body, "Second draft")
+        XCTAssertEqual(conversation.status, .active)
     }
 
     // MARK: - Proposal save is idempotent

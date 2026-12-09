@@ -10,7 +10,9 @@ import Foundation
 public enum ReflectionGenerationMode: String, Codable, Sendable { case followUp, proposal }
 
 /// The only data a generation provider receives: the bounded transcript,
-/// tool traces, and the meditation snapshot. No note content, no app state.
+/// tool traces, and the meditation snapshot. Note text reaches the provider
+/// only through tool results the model itself requested (`ReflectionToolTrace`);
+/// no other app state is included.
 public struct ReflectionGenerationRequest: Codable, Hashable, Sendable {
     public let conversationID: UUID
     public let snapshot: ReflectionMeditationSnapshot
