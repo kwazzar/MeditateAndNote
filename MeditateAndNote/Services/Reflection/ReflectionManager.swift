@@ -17,7 +17,7 @@ protocol ReflectionProvidable: Sendable {
 }
 
 protocol ReflectionManageable: Sendable {
-    func start(snapshot: ReflectionMeditationSnapshot) async throws -> ReflectionConversation
+    func start(snapshot: ReflectionMeditationSnapshot, sessionID: SessionID) async throws -> ReflectionConversation
     func appendUserMessage(conversationID: UUID, text: String) async throws -> ReflectionConversation
     func appendModelMessage(conversationID: UUID, callID: String, text: String) async throws -> ReflectionConversation
     func recordToolTrace(conversationID: UUID, trace: ReflectionToolTrace) async throws -> ReflectionConversation
@@ -91,18 +91,18 @@ final actor ReflectionManager: ReflectionProvidable, ReflectionManageable {
 
     // MARK: - ReflectionManageable
 
-    func start(snapshot: ReflectionMeditationSnapshot) async throws -> ReflectionConversation {
+    func start(snapshot: ReflectionMeditationSnapshot, sessionID: SessionID) async throws -> ReflectionConversation {
         if let active = try await activeConversation() {
-            // The snapshot is the only session context start() receives, so
-            // "same session" means the same snapshot; the conversation's
-            // SessionID is minted once and stays stable for its lifetime.
-            guard active.meditationSnapshot == snapshot else {
+            // Keyed by the exact completed meditation session, not snapshot
+            // equality: only the same session resumes, any other session must
+            // go through the explicit resume-or-discard decision.
+            guard active.meditationSessionID == sessionID else {
                 throw ReflectionOperationError.activeConversationExists
             }
             return active
         }
         let conversation = ReflectionConversation(
-            meditationSessionID: SessionID(),
+            meditationSessionID: sessionID,
             meditationSnapshot: snapshot
         )
         do {

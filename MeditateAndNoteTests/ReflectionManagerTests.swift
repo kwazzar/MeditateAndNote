@@ -60,9 +60,10 @@ final class ReflectionManagerTests: XCTestCase {
     func testStartReusesActiveConversationForSameSession() async throws {
         let (manager, _, _) = await makeSUT()
         let snapshot = makeSnapshot()
+        let sessionID = SessionID()
 
-        let first = try await manager.start(snapshot: snapshot)
-        let second = try await manager.start(snapshot: snapshot)
+        let first = try await manager.start(snapshot: snapshot, sessionID: sessionID)
+        let second = try await manager.start(snapshot: snapshot, sessionID: sessionID)
 
         XCTAssertEqual(second.id, first.id, "the same session must resume its active conversation")
         let active = try await manager.activeConversation()
@@ -71,13 +72,36 @@ final class ReflectionManagerTests: XCTestCase {
 
     func testStartWithDifferentSessionRequiresExplicitDecision() async throws {
         let (manager, _, _) = await makeSUT()
-        _ = try await manager.start(snapshot: makeSnapshot(completedAt: t0))
+        _ = try await manager.start(snapshot: makeSnapshot(completedAt: t0), sessionID: SessionID())
 
         do {
             _ = try await manager.start(
-                snapshot: makeSnapshot(meditationID: "breathing", completedAt: t1)
+                snapshot: makeSnapshot(meditationID: "breathing", completedAt: t1),
+                sessionID: SessionID()
             )
             XCTFail("a second unfinished conversation must be refused")
+        } catch let error as ReflectionOperationError {
+            XCTAssertEqual(error, .activeConversationExists)
+        }
+    }
+
+    func testStartKeysBySessionIDNotSnapshotEquality() async throws {
+        let (manager, _, _) = await makeSUT()
+        let sessionID = SessionID()
+
+        // Same SessionID with a different snapshot still resumes: identity is
+        // the exact session, not snapshot equality.
+        let first = try await manager.start(snapshot: makeSnapshot(completedAt: t0), sessionID: sessionID)
+        let second = try await manager.start(
+            snapshot: makeSnapshot(meditationID: "breathing", completedAt: t1),
+            sessionID: sessionID
+        )
+        XCTAssertEqual(second.id, first.id)
+
+        // Same snapshot under a different SessionID must be refused.
+        do {
+            _ = try await manager.start(snapshot: makeSnapshot(completedAt: t0), sessionID: SessionID())
+            XCTFail("a different session must be refused even with an identical snapshot")
         } catch let error as ReflectionOperationError {
             XCTAssertEqual(error, .activeConversationExists)
         }
@@ -87,7 +111,7 @@ final class ReflectionManagerTests: XCTestCase {
 
     func testAppendUserAndModelMessagesPersistsCompletedTurnsOnly() async throws {
         let (manager, store, _) = await makeSUT()
-        let conversation = try await manager.start(snapshot: makeSnapshot())
+        let conversation = try await manager.start(snapshot: makeSnapshot(), sessionID: SessionID())
 
         _ = try await manager.appendUserMessage(conversationID: conversation.id, text: "I feel calm")
         _ = try await manager.appendModelMessage(
@@ -118,7 +142,7 @@ final class ReflectionManagerTests: XCTestCase {
 
     func testSetProposalThenMarkSavedIsIdempotent() async throws {
         let (manager, store, notes) = await makeSUT()
-        let conversation = try await manager.start(snapshot: makeSnapshot())
+        let conversation = try await manager.start(snapshot: makeSnapshot(), sessionID: SessionID())
 
         _ = try await manager.setProposal(conversationID: conversation.id, body: "I felt my shoulders relax.")
         let noteID = NoteID()
@@ -141,7 +165,7 @@ final class ReflectionManagerTests: XCTestCase {
 
     func testDiscardRemovesConversationAndCreatesNoNote() async throws {
         let (manager, store, notes) = await makeSUT()
-        let conversation = try await manager.start(snapshot: makeSnapshot())
+        let conversation = try await manager.start(snapshot: makeSnapshot(), sessionID: SessionID())
 
         try await manager.discard(conversationID: conversation.id)
 
@@ -153,7 +177,7 @@ final class ReflectionManagerTests: XCTestCase {
         XCTAssertTrue(existingNotes.isEmpty, "discarding must never create a Note")
 
         // Discarding frees the slot: the same session can start fresh.
-        let restarted = try await manager.start(snapshot: makeSnapshot())
+        let restarted = try await manager.start(snapshot: makeSnapshot(), sessionID: SessionID())
         XCTAssertNotEqual(restarted.id, conversation.id)
     }
 
@@ -161,7 +185,7 @@ final class ReflectionManagerTests: XCTestCase {
 
     func testDeleteConversationsForNoteIDsRemovesSavedReflection() async throws {
         let (manager, store, _) = await makeSUT()
-        let conversation = try await manager.start(snapshot: makeSnapshot())
+        let conversation = try await manager.start(snapshot: makeSnapshot(), sessionID: SessionID())
         let noteID = NoteID(rawValue: conversation.id)
         _ = try await manager.markSaved(conversationID: conversation.id, noteID: noteID)
 
