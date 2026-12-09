@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		01028B003F0E4B6097568B82 /* RemoteLLMDraftServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78650882AD04E53917624CF /* RemoteLLMDraftServiceTests.swift */; };
+		RF0000A12026120900000001 /* ReflectionConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000002 /* ReflectionConversationTests.swift */; };
 		096B78E3E88B87EA5E3E59B7 /* UserDefaultsReminderSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C20BEA552DE5FA2D6680E4 /* UserDefaultsReminderSettingsStore.swift */; };
 		0C0F1F1900000000000000C2 /* UserDefaultsAIDraftQuotaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F1F1900000000000000C1 /* UserDefaultsAIDraftQuotaStore.swift */; };
 		0C0F1F1900000000000000C4 /* PaywallPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F1F1900000000000000C3 /* PaywallPresenter.swift */; };
@@ -326,6 +327,7 @@
 		AA00000A2026082000000005 /* StreakHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakHeaderView.swift; sourceTree = "<group>"; };
 		AA00000C2026082000000006 /* StreakDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakDetailView.swift; sourceTree = "<group>"; };
 		AA0000102026082000000008 /* StreakTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakTrackerTests.swift; sourceTree = "<group>"; };
+		RF0000A12026120900000002 /* ReflectionConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionConversationTests.swift; sourceTree = "<group>"; };
 		AA0000102026082200000001 /* NoteMenuSemanticSearchUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NoteMenuSemanticSearchUITests.swift; sourceTree = "<group>"; };
 		EE0000022026120500000002 /* MeditationCompletionNoteUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MeditationCompletionNoteUITests.swift; sourceTree = "<group>"; };
 		AA000012202608200000000C /* DayCellView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayCellView.swift; sourceTree = "<group>"; };
@@ -695,6 +697,7 @@
 			isa = PBXGroup;
 			children = (
 				AA0000102026082000000008 /* StreakTrackerTests.swift */,
+				RF0000A12026120900000002 /* ReflectionConversationTests.swift */,
 				DD0000012026082800000001 /* CoreDataManagerTests.swift */,
 				DD0000022026082800000002 /* CoreDataNoteDataSourceTests.swift */,
 				DD0000032026082800000003 /* CoreDataSessionStoreTests.swift */,
@@ -1243,6 +1246,7 @@
 				1E45318BAFC29880B29712CC /* SubscriptionViewModelTests.swift in Sources */,
 				B85257FB98900C564E37CE21 /* PaywallViewModelTests.swift in Sources */,
 				3477A5412D77DAF1FE9BC58A /* AnalyticsEventMapperTests.swift in Sources */,
+				RF0000A12026120900000001 /* ReflectionConversationTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
