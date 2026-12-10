@@ -9,6 +9,8 @@
 /* Begin PBXBuildFile section */
 		01028B003F0E4B6097568B82 /* RemoteLLMDraftServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78650882AD04E53917624CF /* RemoteLLMDraftServiceTests.swift */; };
 		RF0000A12026120900000001 /* ReflectionConversationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000002 /* ReflectionConversationTests.swift */; };
+		RF0000A12026121000000001 /* CoreDataReflectionConversationStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121000000002 /* CoreDataReflectionConversationStoreTests.swift */; };
+		RF0000A12026121000000003 /* CoreDataReflectionConversationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121000000004 /* CoreDataReflectionConversationStore.swift */; };
 		RF0000A12026120900000007 /* ReflectionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000008 /* ReflectionManagerTests.swift */; };
 		RF0000A12026120900000010 /* ReflectionToolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000011 /* ReflectionToolTests.swift */; };
 		RF0000A12026120900000003 /* InMemoryReflectionConversationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */; };
@@ -335,6 +337,8 @@
 		AA00000C2026082000000006 /* StreakDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakDetailView.swift; sourceTree = "<group>"; };
 		AA0000102026082000000008 /* StreakTrackerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakTrackerTests.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000002 /* ReflectionConversationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionConversationTests.swift; sourceTree = "<group>"; };
+		RF0000A12026121000000002 /* CoreDataReflectionConversationStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataReflectionConversationStoreTests.swift; sourceTree = "<group>"; };
+		RF0000A12026121000000004 /* CoreDataReflectionConversationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreDataReflectionConversationStore.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000008 /* ReflectionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionManagerTests.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000011 /* ReflectionToolTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionToolTests.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryReflectionConversationStore.swift; sourceTree = "<group>"; };
@@ -712,6 +716,7 @@
 			children = (
 				AA0000102026082000000008 /* StreakTrackerTests.swift */,
 				RF0000A12026120900000002 /* ReflectionConversationTests.swift */,
+				RF0000A12026121000000002 /* CoreDataReflectionConversationStoreTests.swift */,
 				RF0000A12026120900000008 /* ReflectionManagerTests.swift */,
 				RF0000A12026120900000011 /* ReflectionToolTests.swift */,
 				DD0000012026082800000001 /* CoreDataManagerTests.swift */,
@@ -834,6 +839,7 @@
 				BR0000012026102100000208 /* BookFileStorage.swift */,
 				BR0000052026102200000203 /* CoreDataBookmarkStore.swift */,
 				RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */,
+				RF0000A12026121000000004 /* CoreDataReflectionConversationStore.swift */,
 			);
 			path = Persistence;
 			sourceTree = "<group>";
@@ -1276,6 +1282,7 @@
 				B85257FB98900C564E37CE21 /* PaywallViewModelTests.swift in Sources */,
 				3477A5412D77DAF1FE9BC58A /* AnalyticsEventMapperTests.swift in Sources */,
 				RF0000A12026120900000001 /* ReflectionConversationTests.swift in Sources */,
+				RF0000A12026121000000001 /* CoreDataReflectionConversationStoreTests.swift in Sources */,
 				RF0000A12026120900000007 /* ReflectionManagerTests.swift in Sources */,
 				RF0000A12026120900000010 /* ReflectionToolTests.swift in Sources */,
 			);
@@ -1356,6 +1363,7 @@
 				CC0000012026082800000005 /* CoreDataManager.swift in Sources */,
 				CC0000022026082800000006 /* CoreDataNoteDataSource.swift in Sources */,
 				RF0000A12026120900000003 /* InMemoryReflectionConversationStore.swift in Sources */,
+				RF0000A12026121000000003 /* CoreDataReflectionConversationStore.swift in Sources */,
 				RF0000A12026120900000005 /* ReflectionManager.swift in Sources */,
 				RF0000A1202612090000000A /* PracticeHistoryProvider.swift in Sources */,
 				RF0000A1202612090000000C /* SavedReflectionHistoryProvider.swift in Sources */,

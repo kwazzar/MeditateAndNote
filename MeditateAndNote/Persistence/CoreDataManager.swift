@@ -22,6 +22,7 @@ enum CDEntity {
     static let noteEmbedding = "CDNoteEmbedding"
     static let book = "CDBook"
     static let bookmark = "CDBookmark"
+    static let reflectionConversation = "CDReflectionConversation"
 }
 
 // MARK: - CoreDataManager
@@ -495,11 +496,73 @@ final class CoreDataManager: @unchecked Sendable {
         ]
         bookmarkEntity.uniquenessConstraints = [[bookmarkID]]
 
+        // ── CDReflectionConversation ─────────────────────────────
+        let reflectionEntity = NSEntityDescription()
+        reflectionEntity.name = CDEntity.reflectionConversation
+        reflectionEntity.managedObjectClassName = NSStringFromClass(NSManagedObject.self)
+
+        let reflectionID = NSAttributeDescription()
+        reflectionID.name = "id"
+        reflectionID.attributeType = .UUIDAttributeType
+        reflectionID.isOptional = false
+
+        let reflectionSessionID = NSAttributeDescription()
+        reflectionSessionID.name = "meditationSessionID"
+        reflectionSessionID.attributeType = .UUIDAttributeType
+        reflectionSessionID.isOptional = false
+
+        let reflectionSnapshot = NSAttributeDescription()
+        reflectionSnapshot.name = "meditationSnapshotJSON"
+        reflectionSnapshot.attributeType = .binaryDataAttributeType
+        reflectionSnapshot.isOptional = false
+
+        let reflectionMessages = NSAttributeDescription()
+        reflectionMessages.name = "messagesJSON"
+        reflectionMessages.attributeType = .binaryDataAttributeType
+        reflectionMessages.isOptional = false
+
+        let reflectionToolTraces = NSAttributeDescription()
+        reflectionToolTraces.name = "toolTracesJSON"
+        reflectionToolTraces.attributeType = .binaryDataAttributeType
+        reflectionToolTraces.isOptional = false
+
+        let reflectionStatus = NSAttributeDescription()
+        reflectionStatus.name = "statusRaw"
+        reflectionStatus.attributeType = .stringAttributeType
+        reflectionStatus.isOptional = false
+
+        let reflectionProposal = NSAttributeDescription()
+        reflectionProposal.name = "proposalJSON"
+        reflectionProposal.attributeType = .binaryDataAttributeType
+        reflectionProposal.isOptional = true
+
+        let reflectionSavedNoteID = NSAttributeDescription()
+        reflectionSavedNoteID.name = "savedNoteID"
+        reflectionSavedNoteID.attributeType = .UUIDAttributeType
+        reflectionSavedNoteID.isOptional = true
+
+        let reflectionCreatedAt = NSAttributeDescription()
+        reflectionCreatedAt.name = "createdAt"
+        reflectionCreatedAt.attributeType = .dateAttributeType
+        reflectionCreatedAt.isOptional = false
+
+        let reflectionUpdatedAt = NSAttributeDescription()
+        reflectionUpdatedAt.name = "updatedAt"
+        reflectionUpdatedAt.attributeType = .dateAttributeType
+        reflectionUpdatedAt.isOptional = false
+
+        reflectionEntity.properties = [
+            reflectionID, reflectionSessionID, reflectionSnapshot, reflectionMessages,
+            reflectionToolTraces, reflectionStatus, reflectionProposal, reflectionSavedNoteID,
+            reflectionCreatedAt, reflectionUpdatedAt,
+        ]
+        reflectionEntity.uniquenessConstraints = [[reflectionID], [reflectionSessionID]]
+
         // ── Register ─────────────────────────────────────────────
         model.entities = [
             noteEntity, sessionEntity, activityEntity, streakEntity,
             aiDraftEntity, aiDraftMetricEntity, noteInsightEntity,
-            noteEmbeddingEntity, bookEntity, bookmarkEntity,
+            noteEmbeddingEntity, bookEntity, bookmarkEntity, reflectionEntity,
         ]
 
         return model
