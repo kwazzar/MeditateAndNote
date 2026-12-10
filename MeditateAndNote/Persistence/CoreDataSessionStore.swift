@@ -58,6 +58,22 @@ final class CoreDataSessionStore: MeditationSessionStore, @unchecked Sendable {
         return await fetch(predicate: predicate)
     }
 
+    // MARK: - Fetch for Interval
+
+    func sessions(in interval: DateInterval, excluding id: SessionID? = nil) async -> [MeditationSession] {
+        let datePredicate = NSPredicate(
+            format: "completedAt >= %@ AND completedAt < %@",
+            interval.start as NSDate,
+            interval.end as NSDate
+        )
+        guard let id else { return await fetch(predicate: datePredicate) }
+        let predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [
+            datePredicate,
+            NSPredicate(format: "id != %@", id.rawValue as NSUUID)
+        ])
+        return await fetch(predicate: predicate)
+    }
+
     // MARK: - All Session Dates
 
     func allSessionDates() async -> Set<Date> {
