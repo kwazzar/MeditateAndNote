@@ -73,15 +73,21 @@ final class CoreDataReflectionConversationStore: ReflectionConversationStore {
             }
 
             let object = try Self.findOrCreate(id: conversation.id, in: context)
-            let isNew = object.isInserted
+            let isNew = object.managedObjectContext == nil
             do {
                 try Self.apply(conversation, to: object)
+                if isNew {
+                    context.insert(object)
+                }
                 try context.save()
             } catch {
                 if isNew {
-                    context.delete(object)
+                    if object.managedObjectContext != nil {
+                        context.delete(object)
+                    }
+                } else {
+                    context.refresh(object, mergeChanges: false)
                 }
-                context.reset()
                 throw error
             }
         }
@@ -190,6 +196,8 @@ final class CoreDataReflectionConversationStore: ReflectionConversationStore {
         if let existing = try context.fetch(request).first {
             return existing
         }
-        return NSEntityDescription.insertNewObject(forEntityName: CDEntity.reflectionConversation, into: context)
+        // Encode new objects while detached so failures do not dirty the shared context.
+        let entity = NSEntityDescription.entity(forEntityName: CDEntity.reflectionConversation, in: context)!
+        return NSManagedObject(entity: entity, insertInto: nil)
     }
 }

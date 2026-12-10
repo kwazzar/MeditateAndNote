@@ -176,6 +176,42 @@ final class CoreDataReflectionConversationStoreTests: XCTestCase {
         XCTAssertEqual(fetched, valid)
     }
 
+    func testFailedApplyPreservesUnrelatedPendingChanges() async throws {
+        let context = manager.viewContext
+        let noteID = UUID()
+        await context.perform {
+            let note = NSEntityDescription.insertNewObject(forEntityName: CDEntity.note, into: context)
+            note.setValue(noteID, forKey: "id")
+            note.setValue("Pending note", forKey: "title")
+            note.setValue("Must survive", forKey: "content")
+            note.setValue(Date(timeIntervalSince1970: 1_760_000_000), forKey: "date")
+        }
+        let invalid = makeConversation(durationSeconds: .nan)
+
+        do {
+            try await sut.save(invalid)
+            XCTFail("Non-finite snapshot data must fail JSON encoding")
+        } catch {
+            XCTAssertTrue(error is EncodingError)
+        }
+
+        let pendingState = try await context.perform {
+            let request = NSFetchRequest<NSManagedObject>(entityName: CDEntity.note)
+            request.predicate = NSPredicate(format: "id == %@", noteID as CVarArg)
+            let note = try context.fetch(request).first
+            return (
+                title: note?.value(forKey: "title") as? String,
+                content: note?.value(forKey: "content") as? String,
+                isInserted: note?.isInserted ?? false,
+                hasChanges: context.hasChanges
+            )
+        }
+        XCTAssertEqual(pendingState.title, "Pending note")
+        XCTAssertEqual(pendingState.content, "Must survive")
+        XCTAssertTrue(pendingState.isInserted)
+        XCTAssertTrue(pendingState.hasChanges)
+    }
+
     func testDeleteActiveAndSavedConversations() async throws {
         let active = makeConversation()
         let savedNoteID = NoteID()
