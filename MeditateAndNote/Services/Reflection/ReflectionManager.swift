@@ -43,6 +43,14 @@ final actor ReflectionManager: ReflectionProvidable, ReflectionManageable {
     private let store: any ReflectionConversationStore
     private let notes: any NoteProvidable
 
+    // Reentrancy gate: `start`'s check-then-act spans two store hops, so two
+    // overlapping starts could both observe "no active conversation" and both
+    // save. Starts are serialized; a waiter then runs the normal rules against
+    // the first start's outcome (same session resumes, different session
+    // throws `.activeConversationExists`).
+    private var startInFlight = false
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
+
     init(store: any ReflectionConversationStore, notes: any NoteProvidable) {
         self.store = store
         self.notes = notes
@@ -92,25 +100,14 @@ final actor ReflectionManager: ReflectionProvidable, ReflectionManageable {
     // MARK: - ReflectionManageable
 
     func start(snapshot: ReflectionMeditationSnapshot, sessionID: SessionID) async throws -> ReflectionConversation {
-        if let active = try await activeConversation() {
-            // Keyed by the exact completed meditation session, not snapshot
-            // equality: only the same session resumes, any other session must
-            // go through the explicit resume-or-discard decision.
-            guard active.meditationSessionID == sessionID else {
-                throw ReflectionOperationError.activeConversationExists
+        while startInFlight {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                startWaiters.append(continuation)
             }
-            return active
         }
-        let conversation = ReflectionConversation(
-            meditationSessionID: sessionID,
-            meditationSnapshot: snapshot
-        )
-        do {
-            try await store.save(conversation)
-        } catch {
-            throw ReflectionOperationError.saveFailed
-        }
-        return conversation
+        startInFlight = true
+        defer { finishStart() }
+        return try await performStart(snapshot: snapshot, sessionID: sessionID)
     }
 
     func appendUserMessage(conversationID: UUID, text: String) async throws -> ReflectionConversation {
@@ -160,6 +157,37 @@ final actor ReflectionManager: ReflectionProvidable, ReflectionManageable {
     }
 
     // MARK: - Private
+
+    /// Releases the start slot and wakes every queued start; each re-checks
+    /// the gate and re-queues if another start claimed the slot first.
+    private func finishStart() {
+        startInFlight = false
+        let waiters = startWaiters
+        startWaiters = []
+        waiters.forEach { $0.resume() }
+    }
+
+    private func performStart(snapshot: ReflectionMeditationSnapshot, sessionID: SessionID) async throws -> ReflectionConversation {
+        if let active = try await activeConversation() {
+            // Keyed by the exact completed meditation session, not snapshot
+            // equality: only the same session resumes, any other session must
+            // go through the explicit resume-or-discard decision.
+            guard active.meditationSessionID == sessionID else {
+                throw ReflectionOperationError.activeConversationExists
+            }
+            return active
+        }
+        let conversation = ReflectionConversation(
+            meditationSessionID: sessionID,
+            meditationSnapshot: snapshot
+        )
+        do {
+            try await store.save(conversation)
+        } catch {
+            throw ReflectionOperationError.saveFailed
+        }
+        return conversation
+    }
 
     /// Loads, mutates through the aggregate (which owns all invariants), and
     /// persists. Aggregate errors (`ReflectionConversationError`) propagate

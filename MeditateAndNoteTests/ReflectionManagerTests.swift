@@ -55,6 +55,16 @@ final class ReflectionManagerTests: XCTestCase {
         return (manager, store, notes)
     }
 
+    /// Overlap harness: gates `start` mid-check-then-act so a second start is
+    /// launched while the first is provably in flight (see GatedReflectionStore).
+    private func makeGatedSUT() async -> (manager: ReflectionManager, store: GatedReflectionStore) {
+        let store = GatedReflectionStore()
+        let notes = NoteManager(local: InMemoryNoteDataSource(), eventBus: DomainEventBus())
+        await notes.refresh()
+        let manager = ReflectionManager(store: store, notes: notes)
+        return (manager, store)
+    }
+
     // MARK: - Start / one active conversation globally
 
     func testStartReusesActiveConversationForSameSession() async throws {
@@ -105,6 +115,54 @@ final class ReflectionManagerTests: XCTestCase {
         } catch let error as ReflectionOperationError {
             XCTAssertEqual(error, .activeConversationExists)
         }
+    }
+
+    func testOverlappingStartsWithDifferentSessionsCreateOnlyOneConversation() async throws {
+        let (manager, store) = await makeGatedSUT()
+        let firstSnapshot = makeSnapshot(completedAt: t0)
+        let secondSnapshot = makeSnapshot(meditationID: "breathing", completedAt: t1)
+
+        // First start parks inside fetchActive: it has observed "no active
+        // conversation" but has not saved yet.
+        async let first = manager.start(snapshot: firstSnapshot, sessionID: SessionID())
+        await store.waitUntilLatched()
+
+        // Second start is launched into that window; the manager must serialize
+        // it behind the first instead of also observing "no active".
+        async let second = manager.start(snapshot: secondSnapshot, sessionID: SessionID())
+        await store.openLatch()
+
+        let firstConversation = try await first
+        do {
+            _ = try await second
+            XCTFail("an overlapping start for a different session must be refused")
+        } catch let error as ReflectionOperationError {
+            XCTAssertEqual(error, .activeConversationExists)
+        }
+
+        let active = try await manager.activeConversation()
+        XCTAssertEqual(active?.id, firstConversation.id)
+        let saves = await store.savedCount
+        XCTAssertEqual(saves, 1, "only one conversation may be persisted")
+    }
+
+    func testOverlappingStartsWithSameSessionResumeOneConversation() async throws {
+        let (manager, store) = await makeGatedSUT()
+        let sessionID = SessionID()
+        let snapshot = makeSnapshot(completedAt: t0)
+
+        async let first = manager.start(snapshot: snapshot, sessionID: sessionID)
+        await store.waitUntilLatched()
+        async let second = manager.start(snapshot: snapshot, sessionID: sessionID)
+        await store.openLatch()
+
+        let firstConversation = try await first
+        let secondConversation = try await second
+        XCTAssertEqual(secondConversation.id, firstConversation.id, "the same session resumes after waiting")
+        let saves = await store.savedCount
+        XCTAssertEqual(saves, 1, "only one conversation may be persisted")
+        let active = try await manager.activeConversation()
+        XCTAssertEqual(active?.id, firstConversation.id)
     }
 
     // MARK: - Completed turns only
@@ -229,5 +287,70 @@ final class ReflectionManagerTests: XCTestCase {
 
         let filtered = try await manager.savedReflectionExcerpts(query: SearchQuery(text: "calm"), limit: 3)
         XCTAssertEqual(filtered.map(\.noteID), [note1.id], "only notes matching the query are returned")
+    }
+}
+
+// MARK: - Gated Store (deterministic overlap harness)
+
+/// Delegates to the real in-memory store, but parks the first `fetchActive()`
+/// on a latch until the test opens it — placing a `start` call mid-
+/// check-then-act (active check observed nil, save not yet reached) exactly
+/// when the test launches a second, overlapping `start`.
+private actor GatedReflectionStore: ReflectionConversationStore {
+    private let base = InMemoryReflectionConversationStore()
+    private var latchedFetchActive = false
+    private var latchOpened = false
+    private var latchedWaiters: [CheckedContinuation<Void, Never>] = []
+    private var latchWaiters: [CheckedContinuation<Void, Never>] = []
+    private(set) var savedCount = 0
+
+    /// Resolves once a fetchActive call is parked on the latch.
+    func waitUntilLatched() async {
+        if latchedFetchActive { return }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            latchedWaiters.append(continuation)
+        }
+    }
+
+    func openLatch() {
+        latchOpened = true
+        let waiters = latchWaiters
+        latchWaiters = []
+        waiters.forEach { $0.resume() }
+    }
+
+    func fetchActive() async throws -> ReflectionConversation? {
+        if !latchOpened && !latchedFetchActive {
+            // Notify observers before parking; they may have arrived first.
+            latchedFetchActive = true
+            let waiters = latchedWaiters
+            latchedWaiters = []
+            waiters.forEach { $0.resume() }
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                latchWaiters.append(continuation)
+            }
+        }
+        return try await base.fetchActive()
+    }
+
+    func fetch(id: UUID) async throws -> ReflectionConversation? {
+        try await base.fetch(id: id)
+    }
+
+    func fetch(savedNoteIDs: [NoteID]) async throws -> [ReflectionConversation] {
+        try await base.fetch(savedNoteIDs: savedNoteIDs)
+    }
+
+    func save(_ conversation: ReflectionConversation) async throws {
+        savedCount += 1
+        try await base.save(conversation)
+    }
+
+    func delete(id: UUID) async throws {
+        try await base.delete(id: id)
+    }
+
+    func deleteAll() async throws {
+        try await base.deleteAll()
     }
 }
