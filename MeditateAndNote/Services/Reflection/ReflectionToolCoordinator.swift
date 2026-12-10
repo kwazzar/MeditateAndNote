@@ -57,20 +57,33 @@ public final class ReflectionToolCoordinator: ReflectionToolExecuting {
                 throw ReflectionGenerationError.protocolInvalid("Tool request must be an object")
             }
             try rejectExtraFields(in: object, allowed: ["callID", "tool", "arguments"])
-            guard object["callID"] is String,
+            guard let callID = object["callID"] as? String,
                   let toolName = object["tool"] as? String,
                   let tool = ReflectionToolName(rawValue: toolName),
                   let argumentsObject = object["arguments"] as? [String: Any] else {
                 throw ReflectionGenerationError.protocolInvalid("Malformed tool request")
             }
 
+            let argumentsData = try JSONSerialization.data(withJSONObject: argumentsObject)
+            let arguments: ReflectionToolArguments
             switch tool {
             case .practiceSummary:
                 try rejectExtraFields(in: argumentsObject, allowed: ["daysBack"])
+                if argumentsObject.isEmpty {
+                    arguments = .practiceSummary(PracticeSummaryQuery(daysBack: 30))
+                } else {
+                    let query = try JSONDecoder().decode(PracticeSummaryQuery.self, from: argumentsData)
+                    guard query.daysBack == 30 else {
+                        throw ReflectionGenerationError.protocolInvalid("Practice summary window must be 30 days")
+                    }
+                    arguments = .practiceSummary(query)
+                }
             case .findReflections:
                 try rejectExtraFields(in: argumentsObject, allowed: ["query", "limit"])
+                let query = try JSONDecoder().decode(FindReflectionsQuery.self, from: argumentsData)
+                arguments = .findReflections(query)
             }
-            return try JSONDecoder().decode(ReflectionToolRequest.self, from: data)
+            return ReflectionToolRequest(callID: callID, tool: tool, arguments: arguments)
         } catch let error as ReflectionGenerationError {
             throw error
         } catch {

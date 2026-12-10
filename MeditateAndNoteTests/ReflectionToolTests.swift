@@ -129,6 +129,59 @@ final class ReflectionToolTests: XCTestCase {
         XCTAssertEqual(lowerBoundExcerpts.count, 1)
     }
 
+    func testValidRawPracticeSummaryArgumentsReachProvider() async throws {
+        let practice = PracticeHistorySpy()
+        let coordinator = ReflectionToolCoordinator(
+            practiceHistory: practice,
+            reflectionHistory: SavedReflectionHistorySpy(),
+            sessionID: SessionID(),
+            now: { Date(timeIntervalSince1970: 1_760_000_000) }
+        )
+        let payloads = [
+            #"{"callID":"summary-empty","tool":"practiceSummary","arguments":{}}"#,
+            #"{"callID":"summary-fixed","tool":"practiceSummary","arguments":{"daysBack":30}}"#
+        ]
+
+        for json in payloads {
+            let request = try ReflectionToolCoordinator.decodeRequest(from: Data(json.utf8))
+            XCTAssertEqual(request.arguments, .practiceSummary(PracticeSummaryQuery(daysBack: 30)))
+            let result = try await coordinator.execute(request)
+            XCTAssertEqual(result, .practiceSummary(PracticeSummary(
+                sessionCount: 0,
+                totalMinutes: 0,
+                currentStreakDays: 0
+            )))
+        }
+        let practiceCallCount = await practice.callCount
+        XCTAssertEqual(practiceCallCount, 2)
+    }
+
+    func testValidRawFindReflectionsArgumentsReachProvider() async throws {
+        let note = Note(title: "Calm morning", content: "A quiet start", date: before)
+        let history = await makeSavedHistory(
+            notes: [note],
+            conversations: [try savedConversation(noteID: note.id)]
+        )
+        let coordinator = ReflectionToolCoordinator(
+            practiceHistory: PracticeHistorySpy(),
+            reflectionHistory: history,
+            sessionID: SessionID(),
+            now: { Date(timeIntervalSince1970: 1_760_000_000) }
+        )
+        let json = #"{"callID":"find-call","tool":"findReflections","arguments":{"query":"calm","limit":1}}"#
+
+        let request = try ReflectionToolCoordinator.decodeRequest(from: Data(json.utf8))
+        XCTAssertEqual(request.arguments, .findReflections(FindReflectionsQuery(query: "calm", limit: 1)))
+        let result = try await coordinator.execute(request)
+
+        XCTAssertEqual(result, .reflections([ReflectionExcerpt(
+            noteID: note.id,
+            title: "Calm morning",
+            date: before,
+            text: "A quiet start"
+        )]))
+    }
+
     func testUnknownToolOrMalformedArgumentsAreRejected() async {
         let reflections = SavedReflectionHistorySpy()
         let coordinator = ReflectionToolCoordinator(
@@ -149,6 +202,12 @@ final class ReflectionToolTests: XCTestCase {
         """, coordinator: coordinator)
         await assertProtocolInvalid("""
         {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":true}}
+        """, coordinator: coordinator)
+        await assertProtocolInvalid("""
+        {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":29}}
+        """, coordinator: coordinator)
+        await assertProtocolInvalid("""
+        {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":null}}
         """, coordinator: coordinator)
         await assertProtocolInvalid("""
         {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":30},"extra":true}

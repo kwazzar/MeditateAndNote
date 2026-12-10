@@ -18,15 +18,6 @@ public final class SavedReflectionHistoryProvider: SavedReflectionHistoryProvida
     }
 
     public func find(query: SearchQuery, limit: Int) async throws -> [ReflectionExcerpt] {
-        let boundedLimit = min(max(limit, 0), 3)
-        let excerpts = try await reflections.savedReflectionExcerpts(query: query, limit: boundedLimit)
-        return excerpts.sorted { $0.date > $1.date }.prefix(boundedLimit).map {
-            ReflectionExcerpt(
-                noteID: $0.noteID,
-                title: $0.title,
-                date: $0.date,
-                text: String($0.text.prefix(500))
-            )
-        }
+        try await reflections.savedReflectionExcerpts(query: query, limit: min(max(limit, 0), 3))
     }
 }
