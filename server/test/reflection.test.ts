@@ -13,6 +13,7 @@ import assert from "node:assert/strict";
 import { generateKeyPair, exportJWK, SignJWT } from "jose";
 import {
     createReflectionHandler,
+    dailyLimitFrom,
     firebaseVerifier,
     quotaCounterFromEnv,
     verifierFromEnv,
@@ -550,6 +551,48 @@ test("reflection fails closed when the distributed quota store fails", async () 
             null,
             "no store configured means no counter - and no answers",
         );
+    } finally {
+        restoreEnv(saved);
+    }
+});
+
+test("reflection fails closed on a non-numeric daily limit", async () => {
+    const saved = setEnv({ GROQ_API_KEY: "test-key", REFLECTION_DAILY_LIMIT: undefined });
+    try {
+        stubUpstream(() => sseResponse(SSE_TEXT_FLOW));
+
+        // Only a whole number is honored. A typo falls back to the default
+        // of 20, so public traffic stays metered.
+        assert.equal(dailyLimitFrom({} as any), 20, "unset means the default");
+        assert.equal(dailyLimitFrom({ REFLECTION_DAILY_LIMIT: "abc" } as any), 20);
+        // A fraction is not a limit either; a negative is a typo, not
+        // "unlimited" - only an explicit numeric 0 disables the cap.
+        assert.equal(dailyLimitFrom({ REFLECTION_DAILY_LIMIT: "2.5" } as any), 20);
+        assert.equal(dailyLimitFrom({ REFLECTION_DAILY_LIMIT: "-1" } as any), 20);
+        assert.equal(dailyLimitFrom({ DAILY_LIMIT: "7" } as any), 7);
+        assert.equal(dailyLimitFrom({ REFLECTION_DAILY_LIMIT: "5" } as any), 5);
+
+        // An explicit numeric 0 disables the limit end to end.
+        process.env.REFLECTION_DAILY_LIMIT = "0";
+        const unlimited = createReflectionHandler({ verifier: okVerifier(), counter: okCounter() });
+        for (let i = 0; i < 25; i++) {
+            const res = fakeRes();
+            await unlimited(reflectionRequest(), res);
+            assert.equal(res.statusCode, 200, `request ${i + 1} passes while the limit is 0`);
+        }
+
+        // The same garbage value keeps the default in force in the handler.
+        process.env.REFLECTION_DAILY_LIMIT = "abc";
+        const limited = createReflectionHandler({ verifier: okVerifier(), counter: okCounter() });
+        for (let i = 0; i < 20; i++) {
+            const res = fakeRes();
+            await limited(reflectionRequest(), res);
+            assert.equal(res.statusCode, 200, `request ${i + 1} is under the default limit`);
+        }
+        const over = fakeRes();
+        await limited(reflectionRequest(), over);
+        assert.equal(over.statusCode, 429);
+        assert.equal(JSON.parse(over.body).error, "quota_exceeded");
     } finally {
         restoreEnv(saved);
     }

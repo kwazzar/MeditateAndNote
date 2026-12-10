@@ -197,6 +197,15 @@ function systemContext(body: Record<string, unknown> | null, traces: string[]): 
 
 // MARK: - The endpoint
 
+/** The configured daily limit, or the default: only a whole number is honored. */
+export function dailyLimitFrom(env: NodeJS.ProcessEnv = process.env): number {
+    const raw = (env.REFLECTION_DAILY_LIMIT ?? env.DAILY_LIMIT ?? "").trim();
+    const parsed = Number(raw);
+    // An explicit numeric 0 disables the limit; a typo, a fraction or a
+    // negative falls back to the default, so public traffic stays metered.
+    return raw !== "" && Number.isInteger(parsed) && parsed >= 0 ? parsed : DEFAULT_DAILY_LIMIT;
+}
+
 export function createReflectionHandler(deps: {
     verifier: TokenVerifier | null;
     counter: QuotaCounter | null;
@@ -250,9 +259,7 @@ export function createReflectionHandler(deps: {
         // The cap belongs to the person, not the address alone: a shared NAT
         // must not spend one user's quota for another.
         const client = `${subject}:${clientKey(req)}`;
-        const limit = Number(
-            process.env.REFLECTION_DAILY_LIMIT ?? process.env.DAILY_LIMIT ?? DEFAULT_DAILY_LIMIT,
-        );
+        const limit = dailyLimitFrom();
         let count: number;
         try {
             count = await deps.counter.increment(client);
