@@ -92,6 +92,17 @@ final class CloudReflectionServiceTests: XCTestCase {
         XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-token")
         XCTAssertEqual(request.value(forHTTPHeaderField: "Accept"), "text/event-stream")
         XCTAssertEqual(request.url?.absoluteString, "https://example.com/api/reflection")
+        // URLSession may hand the protocol a stream instead of httpBody.
+        let body = try XCTUnwrap(Self.requestBody(of: request))
+        let decoded = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(
+            Set(decoded.keys),
+            ["conversationID", "mode", "meditation", "messages", "toolTraces"]
+        )
+        XCTAssertNil(decoded["apiKey"])
+        XCTAssertNil(decoded["token"])
+        XCTAssertNil(decoded["model"])
+        XCTAssertNil(decoded["system"])
     }
 
     func testToolRequestBecomesToolEventAndCompletesRequestWithoutText() async throws {
@@ -221,6 +232,23 @@ final class CloudReflectionServiceTests: XCTestCase {
             events.append(Self.describe(event))
         }
         return events
+    }
+
+    private static func requestBody(of request: URLRequest) -> Data? {
+        if let httpBody = request.httpBody {
+            return httpBody
+        }
+        guard let stream = request.httpBodyStream else { return nil }
+        stream.open()
+        defer { stream.close() }
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 1024)
+        while stream.hasBytesAvailable {
+            let count = stream.read(&buffer, maxLength: buffer.count)
+            if count <= 0 { break }
+            data.append(buffer, count: count)
+        }
+        return data
     }
 
     private static func describe(_ event: ReflectionStreamEvent) -> String {
