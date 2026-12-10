@@ -73,4 +73,64 @@ final class CoreDataManagerTests: XCTestCase {
             NSInMemoryStoreType
         )
     }
+
+    func testAddingReflectionEntityMigratesExistingSQLiteData() async throws {
+        let storeDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+        let storeURL = storeDirectory.appendingPathComponent("ExistingData.sqlite")
+
+        let currentModel = CoreDataManager(inMemory: true).container.managedObjectModel
+        let oldModel = try XCTUnwrap(currentModel.copy() as? NSManagedObjectModel)
+        oldModel.entities = oldModel.entities.filter { $0.name != CDEntity.reflectionConversation }
+
+        let oldCoordinator = NSPersistentStoreCoordinator(managedObjectModel: oldModel)
+        var coordinator = oldCoordinator
+        defer {
+            try? coordinator.destroyPersistentStore(at: storeURL, ofType: NSSQLiteStoreType)
+            try? FileManager.default.removeItem(at: storeDirectory)
+        }
+        _ = try oldCoordinator.addPersistentStore(ofType: NSSQLiteStoreType, configurationName: nil, at: storeURL)
+
+        let noteID = UUID()
+        let sessionID = UUID()
+        let completedAt = Date(timeIntervalSince1970: 1_760_000_060)
+        let oldContext = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType)
+        oldContext.persistentStoreCoordinator = oldCoordinator
+        try await oldContext.perform {
+            let note = NSEntityDescription.insertNewObject(forEntityName: CDEntity.note, into: oldContext)
+            note.setValue(noteID, forKey: "id")
+            note.setValue("Existing note", forKey: "title")
+            note.setValue("Keep me", forKey: "content")
+            note.setValue(Date(timeIntervalSince1970: 1_760_000_000), forKey: "date")
+
+            let session = NSEntityDescription.insertNewObject(forEntityName: CDEntity.session, into: oldContext)
+            session.setValue(sessionID, forKey: "id")
+            session.setValue("body-scan", forKey: "meditationId")
+            session.setValue(completedAt, forKey: "completedAt")
+            session.setValue(600.0, forKey: "duration")
+            try oldContext.save()
+            oldContext.reset()
+        }
+        for store in oldCoordinator.persistentStores {
+            try oldCoordinator.remove(store)
+        }
+
+        let manager = CoreDataManager(storeURL: storeURL)
+        coordinator = manager.container.persistentStoreCoordinator
+        XCTAssertEqual(coordinator.persistentStores.first?.type, NSSQLiteStoreType)
+
+        let (notes, sessions) = try await manager.viewContext.perform {
+            let notes = try manager.viewContext.fetch(NSFetchRequest<NSManagedObject>(entityName: CDEntity.note))
+            let sessions = try manager.viewContext.fetch(NSFetchRequest<NSManagedObject>(entityName: CDEntity.session))
+            return (notes, sessions)
+        }
+        XCTAssertEqual(notes.count, 1)
+        XCTAssertEqual(notes.first?.value(forKey: "id") as? UUID, noteID)
+        XCTAssertEqual(notes.first?.value(forKey: "title") as? String, "Existing note")
+        XCTAssertEqual(notes.first?.value(forKey: "content") as? String, "Keep me")
+        XCTAssertEqual(sessions.count, 1)
+        XCTAssertEqual(sessions.first?.value(forKey: "id") as? UUID, sessionID)
+        XCTAssertEqual(sessions.first?.value(forKey: "completedAt") as? Date, completedAt)
+    }
 }

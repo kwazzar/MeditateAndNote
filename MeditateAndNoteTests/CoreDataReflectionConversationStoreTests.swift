@@ -5,6 +5,7 @@
 //  Round-trip persistence of ReflectionConversation through Core Data.
 //
 
+import CoreData
 import XCTest
 @testable import MeditateAndNote
 import MeditateAndNoteCore
@@ -31,7 +32,10 @@ final class CoreDataReflectionConversationStoreTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeConversation(sessionID: SessionID = SessionID()) -> ReflectionConversation {
+    private func makeConversation(
+        sessionID: SessionID = SessionID(),
+        durationSeconds: TimeInterval = 600
+    ) -> ReflectionConversation {
         ReflectionConversation(
             meditationSessionID: sessionID,
             meditationSnapshot: ReflectionMeditationSnapshot(
@@ -39,7 +43,7 @@ final class CoreDataReflectionConversationStoreTests: XCTestCase {
                 title: "Body Scan",
                 category: "mindfulness",
                 completedAt: t0,
-                durationSeconds: 600
+                durationSeconds: durationSeconds
             )
         )
     }
@@ -109,22 +113,67 @@ final class CoreDataReflectionConversationStoreTests: XCTestCase {
         XCTAssertEqual(fetched.first?.savedNoteID, linkedNoteID)
     }
 
-    func testSessionIDUniquenessPreventsSecondConversation() throws {
-        let entity = try XCTUnwrap(
-            manager.container.managedObjectModel.entitiesByName[CDEntity.reflectionConversation]
-        )
+    func testSessionIDUniquenessPreventsSecondConversation() async throws {
+        let storeDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: storeDirectory, withIntermediateDirectories: true)
+        let storeURL = storeDirectory.appendingPathComponent("Reflection.sqlite")
+        let fileBackedManager = CoreDataManager(storeURL: storeURL)
+        let store = CoreDataReflectionConversationStore(manager: fileBackedManager)
+        let coordinator = fileBackedManager.container.persistentStoreCoordinator
+        defer {
+            try? coordinator.destroyPersistentStore(at: storeURL, ofType: NSSQLiteStoreType)
+            try? FileManager.default.removeItem(at: storeDirectory)
+        }
+        XCTAssertEqual(coordinator.persistentStores.first?.type, NSSQLiteStoreType)
 
-        let hasIDConstraint = entity.uniquenessConstraints.contains { constraint in
-            constraint.contains { $0 as? String == "id" }
+        let sessionID = SessionID()
+        var first = makeConversation(sessionID: sessionID)
+        try first.appendUserMessage("First", at: t1)
+        var second = makeConversation(sessionID: sessionID)
+        try second.appendUserMessage("Second", at: t2)
+        try await store.save(first)
+
+        do {
+            try await store.save(second)
+            XCTFail("A second conversation for the same meditation session must be rejected")
+        } catch {
+            XCTAssertEqual(
+                error as? CoreDataReflectionConversationStore.SaveError,
+                .duplicateMeditationSession
+            )
         }
-        let hasSessionConstraint = entity.uniquenessConstraints.contains { constraint in
-            constraint.contains { $0 as? String == "meditationSessionID" }
+
+        let hasChanges = await fileBackedManager.viewContext.perform {
+            fileBackedManager.viewContext.hasChanges
         }
-        XCTAssertTrue(hasIDConstraint, "CDReflectionConversation must declare id as unique")
-        XCTAssertTrue(
-            hasSessionConstraint,
-            "CDReflectionConversation must declare meditationSessionID as unique"
-        )
+        let persistedFirst = try await store.fetch(id: first.id)
+        let rejectedSecond = try await store.fetch(id: second.id)
+        XCTAssertFalse(hasChanges)
+        XCTAssertEqual(persistedFirst, first)
+        XCTAssertNil(rejectedSecond)
+    }
+
+    func testFailedApplyLeavesNoPendingObjectAndAllowsSubsequentSave() async throws {
+        let invalid = makeConversation(durationSeconds: .nan)
+
+        do {
+            try await sut.save(invalid)
+            XCTFail("Non-finite snapshot data must fail JSON encoding")
+        } catch {
+            XCTAssertTrue(error is EncodingError)
+        }
+
+        let context = manager.viewContext
+        let hasChanges = await context.perform { context.hasChanges }
+        let rejected = try await sut.fetch(id: invalid.id)
+        XCTAssertFalse(hasChanges)
+        XCTAssertNil(rejected)
+
+        let valid = makeConversation()
+        try await sut.save(valid)
+        let fetched = try await sut.fetch(id: valid.id)
+        XCTAssertEqual(fetched, valid)
     }
 
     func testDeleteActiveAndSavedConversations() async throws {

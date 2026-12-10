@@ -12,6 +12,10 @@ import MeditateAndNoteCore
 
 final class CoreDataReflectionConversationStore: ReflectionConversationStore {
 
+    enum SaveError: Error, Equatable {
+        case duplicateMeditationSession
+    }
+
     nonisolated(unsafe) private let manager: CoreDataManager
 
     init(manager: CoreDataManager = .shared) {
@@ -57,9 +61,29 @@ final class CoreDataReflectionConversationStore: ReflectionConversationStore {
 
     func save(_ conversation: ReflectionConversation) async throws {
         try await manager.viewContext.perform { [context = manager.viewContext] in
+            let request = NSFetchRequest<NSManagedObject>(entityName: CDEntity.reflectionConversation)
+            request.predicate = NSPredicate(
+                format: "meditationSessionID == %@",
+                conversation.meditationSessionID.rawValue as CVarArg
+            )
+            request.fetchLimit = 1
+            if let existing = try context.fetch(request).first,
+               (existing.value(forKey: "id") as? UUID) != conversation.id {
+                throw SaveError.duplicateMeditationSession
+            }
+
             let object = try Self.findOrCreate(id: conversation.id, in: context)
-            try Self.apply(conversation, to: object)
-            try context.save()
+            let isNew = object.isInserted
+            do {
+                try Self.apply(conversation, to: object)
+                try context.save()
+            } catch {
+                if isNew {
+                    context.delete(object)
+                }
+                context.reset()
+                throw error
+            }
         }
     }
 

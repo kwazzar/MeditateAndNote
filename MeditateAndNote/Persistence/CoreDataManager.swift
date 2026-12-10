@@ -43,7 +43,7 @@ final class CoreDataManager: @unchecked Sendable {
 
     /// Creates a Core Data stack.
     /// - Parameter inMemory: when `true`, uses an in-memory store (tests, previews).
-    init(inMemory: Bool = false) {
+    init(inMemory: Bool = false, storeURL: URL? = nil) {
         let model = Self.buildModel()
         container = NSPersistentContainer(name: "MeditateAndNote", managedObjectModel: model)
 
@@ -51,6 +51,14 @@ final class CoreDataManager: @unchecked Sendable {
             let description = NSPersistentStoreDescription()
             description.type = NSInMemoryStoreType
             container.persistentStoreDescriptions = [description]
+        } else if let storeURL {
+            let description = NSPersistentStoreDescription(url: storeURL)
+            description.type = NSSQLiteStoreType
+            container.persistentStoreDescriptions = [description]
+        }
+        for description in container.persistentStoreDescriptions {
+            description.shouldMigrateStoreAutomatically = true
+            description.shouldInferMappingModelAutomatically = true
         }
 
         container.loadPersistentStores { [logger] storeDescription, error in
