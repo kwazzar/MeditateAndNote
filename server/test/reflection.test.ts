@@ -360,6 +360,10 @@ test("reflection rejects oversized messages tool traces and invalid mode", async
             ],
             [{ messages: "nope" }, "messages not a list"],
             [{ messages: [] }, "no messages at all"],
+            [
+                { messages: [{ role: "user", text: "" }, { role: "assistant", text: "" }] },
+                "only empty messages",
+            ],
         ];
 
         for (const [overrides, label] of cases) {
@@ -368,6 +372,18 @@ test("reflection rejects oversized messages tool traces and invalid mode", async
             assert.equal(res.statusCode, 400, `${label} must be a bad request`);
         }
         assert.equal(upstream.calls.length, 0, "a rejected request never reaches the provider");
+
+        // The boundary of the empty rule: one non-empty message among empty
+        // ones still goes through.
+        const mixed = fakeRes();
+        await handler(
+            reflectionRequest({
+                messages: [{ role: "user", text: "" }, { role: "user", text: "still here" }],
+            }),
+            mixed,
+        );
+        assert.equal(mixed.statusCode, 200);
+        assert.equal(upstream.calls.length, 1);
     } finally {
         restoreEnv(saved);
     }

@@ -12,10 +12,10 @@
 //  stream is translated into the app's SSE events (text.delta, tool.request,
 //  completed, error, done).
 //
-//  The translation lives in this file on purpose, as does the counter:
-//  Vercel transpiles the files of `api/` one by one and does not bundle
-//  them, so an import of a file outside `api/` would be left dangling in
-//  the deployment.
+//  The translation lives in this file on purpose. The helpers it shares
+//  with draft.ts live in `_lib.ts`: Vercel does not deploy underscore-
+//  prefixed files as functions, and each function bundles the files it
+//  imports.
 //
 //  Public traffic fails closed: without a working verifier or a working
 //  quota store the endpoint refuses every request with 503 rather than
@@ -26,6 +26,7 @@
 
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
+import { clientKey, parseBody, redisCounter as sharedRedisCounter } from "./_lib.ts";
 
 const DEFAULT_PROVIDER_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_MODEL = "llama-3.3-70b-versatile";
@@ -121,26 +122,6 @@ function bearerToken(header: unknown): string {
     return typeof header === "string" && header.startsWith("Bearer ") ? header.slice(7).trim() : "";
 }
 
-function clientKey(req: { headers?: Record<string, unknown> }): string {
-    const forwarded = req.headers?.["x-forwarded-for"];
-    const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-    const ip = typeof raw === "string" ? raw.split(",")[0].trim() : "";
-    return ip || "unknown";
-}
-
-function parseBody(body: unknown): Record<string, unknown> | null {
-    if (typeof body === "string") {
-        try {
-            const parsed = JSON.parse(body);
-            return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
-        } catch {
-            return null;
-        }
-    }
-    if (body && typeof body === "object") return body as Record<string, unknown>;
-    return null;
-}
-
 type AppMessage = { role: "user" | "assistant"; text: string };
 
 /** The transcript the provider may see, bounded to the app's own limits. */
@@ -157,7 +138,8 @@ function validateMessages(value: unknown): AppMessage[] | null {
             text,
         });
     }
-    return messages;
+    // Nothing survived the empty-text filter: there is nothing to reflect on.
+    return messages.length > 0 ? messages : null;
 }
 
 /** Tool traces become quoted context, so each one is size-capped too. */
@@ -295,6 +277,7 @@ export function createReflectionHandler(deps: {
                     Authorization: `Bearer ${apiKey}`,
                 },
                 body: JSON.stringify(payload),
+                signal: AbortSignal.timeout(60_000),
             });
         } catch {
             res.status(502).json({ error: "provider_unavailable" });
@@ -434,49 +417,9 @@ function sanitizeArguments(name: string, raw: string): Record<string, unknown> {
 // uncounted transcript leaves the device. Only Redis is spoken to, never a
 // socket: the REST API is one fetch away and needs no dependency.
 
-/** Two days, so yesterday's key outlives the day it belongs to. */
-const KEY_TTL_SECONDS = 172800;
-
-function today(): string {
-    return new Date().toISOString().slice(0, 10);
-}
-
-/** The caller is part of a Redis key, so keep it tame. */
-function keyPart(client: string): string {
-    return client.replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 64);
-}
-
-function counterKey(client: string): string {
-    return `mn:reflection:${today()}:${keyPart(client)}`;
-}
-
+/** The deployment's Redis counter, its keys namespaced for this endpoint. */
 export function redisCounter(baseURL: string, token: string): QuotaCounter {
-    const endpoint = `${baseURL.replace(/\/+$/, "")}/pipeline`;
-    return {
-        async increment(client: string): Promise<number> {
-            const redisKey = counterKey(client);
-            const response = await fetch(endpoint, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify([
-                    ["INCR", redisKey],
-                    ["EXPIRE", redisKey, KEY_TTL_SECONDS],
-                ]),
-            });
-            if (!response.ok) {
-                throw new Error(`the quota store answered ${response.status}`);
-            }
-            const body = (await response.json()) as { result?: unknown }[] | null;
-            const count = Number(body?.[0]?.result);
-            if (!Number.isFinite(count)) {
-                throw new Error("the quota store answered without a count");
-            }
-            return count;
-        },
-    };
+    return sharedRedisCounter(baseURL, token, "mn:reflection");
 }
 
 /** The deployment's counter, or null without a store - which fails closed. */
