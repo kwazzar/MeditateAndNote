@@ -24,8 +24,6 @@ final class ReflectionNoteCreatedCounter: @unchecked Sendable {
 @MainActor
 final class ReflectionViewModelSaveTests: XCTestCase {
 
-    private struct HarnessError: Error {}
-
     struct ProposalHarness {
         let vm: ReflectionViewModel
         let reflections: ReflectionManager
@@ -37,12 +35,9 @@ final class ReflectionViewModelSaveTests: XCTestCase {
         let proposalBody: String
     }
 
-    /// Drives a fresh conversation to an unsaved proposal, then hands the
-    /// whole harness to the save tests.
-    func makeProposalHarness(
-        proposalBody: String = "Calm body, quiet mind, easy breath.",
-        extraProposalBodies: [String] = []
-    ) async throws -> ProposalHarness {
+    /// Drives a fresh conversation to an unsaved proposal (via the shared
+    /// proposal-state helper), then hands the whole harness to the save tests.
+    func makeProposalHarness(extraProposalBodies: [String] = []) async throws -> ProposalHarness {
         let store = InMemoryReflectionConversationStore()
         let eventBus = DomainEventBus()
         let counter = ReflectionNoteCreatedCounter()
@@ -51,49 +46,20 @@ final class ReflectionViewModelSaveTests: XCTestCase {
         }
         let notes = NoteManager(local: InMemoryNoteDataSource(), eventBus: eventBus)
         await notes.refresh()
-        let reflections = ReflectionManager(store: store, notes: notes)
-        var scripts: [[ScriptedReflectionGenerator.Step]] = [
-            [.completed(ReflectionResponse(callID: "call-1", text: "First reflection."))],
-            [.completed(ReflectionResponse(callID: "call-2", text: "Second reflection."))],
-            [.completed(ReflectionResponse(callID: "call-3", text: "Third reflection."))],
-            [.completed(ReflectionResponse(callID: "call-4", text: proposalBody))],
-        ]
-        for (offset, body) in extraProposalBodies.enumerated() {
-            scripts.append([.completed(ReflectionResponse(callID: "proposal-\(offset + 5)", text: body))])
-        }
-        let generator = ScriptedReflectionGenerator(scripts)
-        let vm = ReflectionViewModel(
-            meditation: ReflectionFixtures.meditation,
-            session: ReflectionFixtures.session,
-            conversationID: nil,
-            reflections: reflections,
-            generator: generator,
-            tools: StubReflectionTools(),
-            noteWriter: notes,
-            safetyGate: ReflectionSafetyGate(),
-            consent: StubConsentStore(acknowledged: true)
+        let proposalState = try await makeConversationWithProposal(
+            store: store,
+            notes: notes,
+            extraProposalBodies: extraProposalBodies
         )
-        await vm.load()
-
-        // Three follow-ups, then the proposal request.
-        await vm.send("one")
-        await vm.send("two")
-        await vm.send("three")
-        await vm.requestProposal()
-
-        guard case .conversation(let conversation) = vm.phase, conversation.proposal != nil else {
-            XCTFail("expected conversation with proposal, got \(vm.phase)")
-            throw HarnessError()
-        }
         return ProposalHarness(
-            vm: vm,
-            reflections: reflections,
+            vm: proposalState.vm,
+            reflections: proposalState.manager,
             store: store,
             notes: notes,
             eventBus: eventBus,
             noteCreatedCounter: counter,
-            conversationID: conversation.id,
-            proposalBody: proposalBody
+            conversationID: proposalState.conversationID,
+            proposalBody: proposalState.proposalBody
         )
     }
 

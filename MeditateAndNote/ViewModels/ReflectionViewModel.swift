@@ -35,7 +35,9 @@ final class ReflectionViewModel {
     private(set) var streamingText = ""
     /// Editable note-draft body, prefilled when the proposal arrives.
     var proposalBody = ""
-    private(set) var showsConsentPrompt = false
+    /// Settable by the view's alert binding: dismissal alone only clears the
+    /// flag — the stashed action's fate belongs to Continue/Not-now.
+    var showsConsentPrompt = false
 
     // MARK: - Dependencies
 
@@ -92,10 +94,19 @@ final class ReflectionViewModel {
     /// starts from the supplied meditation/session.
     func load() async {
         phase = .loading
-        if let conversationID,
-           let stored = try? await reflections.conversation(id: conversationID) {
-            adopt(stored)
-            return
+        if let conversationID {
+            do {
+                if let stored = try await reflections.conversation(id: conversationID) {
+                    adopt(stored)
+                    return
+                }
+                // Unknown ID: fall through to the global active conversation.
+            } catch {
+                // An explicit resume that throws must not silently resume a
+                // different conversation or start over.
+                phase = .failure(.unavailable)
+                return
+            }
         }
         if let active = try? await reflections.activeConversation() {
             // Opened without a new session (history/relaunch) resumes the
@@ -227,6 +238,9 @@ final class ReflectionViewModel {
         do {
             adopt(try await reflections.appendUserMessage(conversationID: current.id, text: text))
         } catch {
+            // Retry must reload (re-reading the transcript), not regenerate
+            // in a stale mode without the failed message.
+            retryMode = nil
             phase = .failure(.unavailable)
             return
         }

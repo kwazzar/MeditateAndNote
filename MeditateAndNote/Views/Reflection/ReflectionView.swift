@@ -384,7 +384,10 @@ struct ReflectionView: View {
         Binding(
             get: { viewModel.showsConsentPrompt },
             set: { shown in
-                if !shown { viewModel.declineConsent() }
+                // Dismissal alone never declines — SwiftUI may set this
+                // before the Continue action runs, which must still find the
+                // stashed action. Only Continue/Not-now decide its fate.
+                if !shown { viewModel.showsConsentPrompt = false }
             }
         )
     }

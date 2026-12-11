@@ -4,7 +4,9 @@
 //
 //  Load/resume rules: an unsaved proposal survives a relaunch through the
 //  global active conversation, and a conflicting active conversation from a
-//  different session demands an explicit resume-or-discard decision.
+//  different session demands an explicit resume-or-discard decision. An
+//  explicit-ID fetch that throws fails typed instead of falling back; an
+//  unknown (nil) ID still falls through.
 //
 
 import XCTest
@@ -36,40 +38,13 @@ final class ReflectionViewModelResumeTests: XCTestCase {
         )
     }
 
-    /// Drives a fresh conversation to an unsaved proposal.
+    /// Drives a fresh conversation to an unsaved proposal (via the shared
+    /// proposal-state helper).
     private func makeProposalState(
         store: InMemoryReflectionConversationStore,
         notes: NoteManager
     ) async throws -> (vm: ReflectionViewModel, manager: ReflectionManager, conversationID: UUID, proposalBody: String) {
-        let reflections = ReflectionManager(store: store, notes: notes)
-        let generator = ScriptedReflectionGenerator([
-            [.completed(ReflectionResponse(callID: "call-1", text: "First reflection."))],
-            [.completed(ReflectionResponse(callID: "call-2", text: "Second reflection."))],
-            [.completed(ReflectionResponse(callID: "call-3", text: "Third reflection."))],
-            [.completed(ReflectionResponse(callID: "call-4", text: "Calm body, quiet mind, easy breath."))],
-        ])
-        let vm = ReflectionViewModel(
-            meditation: ReflectionFixtures.meditation,
-            session: ReflectionFixtures.session,
-            conversationID: nil,
-            reflections: reflections,
-            generator: generator,
-            tools: StubReflectionTools(),
-            noteWriter: notes,
-            safetyGate: ReflectionSafetyGate(),
-            consent: StubConsentStore(acknowledged: true)
-        )
-        await vm.load()
-        await vm.send("one")
-        await vm.send("two")
-        await vm.send("three")
-        await vm.requestProposal()
-
-        guard case .conversation(let conversation) = vm.phase, conversation.proposal != nil else {
-            XCTFail("expected conversation with proposal, got \(vm.phase)")
-            throw ReflectionViewModelHarnessError()
-        }
-        return (vm, reflections, conversation.id, "Calm body, quiet mind, easy breath.")
+        try await makeConversationWithProposal(store: store, notes: notes)
     }
 
     func testRelaunchRestoresUnsavedProposalThroughActiveConversation() async throws {
@@ -223,7 +198,69 @@ final class ReflectionViewModelResumeTests: XCTestCase {
         XCTAssertEqual(resumed.id, proposalState.conversationID)
         XCTAssertNotNil(resumed.proposal)
     }
-}
 
-/// Shared harness failure signal.
-struct ReflectionViewModelHarnessError: Error {}
+    // MARK: Explicit conversation ID
+
+    func testExplicitIDFetchFailureFailsTypedInsteadOfFallingBack() async throws {
+        // An active conversation from the same session exists; a failed
+        // explicit-ID fetch must not silently resume it — it fails typed.
+        let existing = ReflectionConversation(
+            meditationSessionID: ReflectionFixtures.session.id,
+            meditationSnapshot: ReflectionFixtures.snapshot()
+        )
+        let store = FailingReflectionStore(seedConversations: [existing])
+        await store.setFailFetchByID(true)
+        let notes = NoteManager(local: InMemoryNoteDataSource(), eventBus: DomainEventBus())
+        await notes.refresh()
+        let manager = ReflectionManager(store: store, notes: notes)
+        let generator = ScriptedReflectionGenerator([[.completed(ReflectionResponse(callID: "call-x", text: "unused"))]])
+        let vm = ReflectionViewModel(
+            meditation: ReflectionFixtures.meditation,
+            session: ReflectionFixtures.session,
+            conversationID: existing.id,
+            reflections: manager,
+            generator: generator,
+            tools: StubReflectionTools(),
+            noteWriter: notes,
+            safetyGate: ReflectionSafetyGate(),
+            consent: StubConsentStore(acknowledged: true)
+        )
+
+        await vm.load()
+
+        guard case .failure(.unavailable) = vm.phase else {
+            return XCTFail("expected typed failure for the failed explicit-ID fetch, got \(vm.phase)")
+        }
+        XCTAssertEqual(generator.recordedRequests.count, 0)
+    }
+
+    func testUnknownExplicitIDFallsBackToActiveConversation() async throws {
+        let active = ReflectionConversation(
+            meditationSessionID: ReflectionFixtures.session.id,
+            meditationSnapshot: ReflectionFixtures.snapshot()
+        )
+        let store = InMemoryReflectionConversationStore(seedConversations: [active])
+        let notes = NoteManager(local: InMemoryNoteDataSource(), eventBus: DomainEventBus())
+        await notes.refresh()
+        let manager = ReflectionManager(store: store, notes: notes)
+        let generator = ScriptedReflectionGenerator([[.completed(ReflectionResponse(callID: "call-x", text: "unused"))]])
+        let vm = ReflectionViewModel(
+            meditation: ReflectionFixtures.meditation,
+            session: ReflectionFixtures.session,
+            conversationID: UUID(), // unknown ID: fetch returns nil
+            reflections: manager,
+            generator: generator,
+            tools: StubReflectionTools(),
+            noteWriter: notes,
+            safetyGate: ReflectionSafetyGate(),
+            consent: StubConsentStore(acknowledged: true)
+        )
+
+        await vm.load()
+
+        guard case .conversation(let restored) = vm.phase else {
+            return XCTFail("expected the active conversation, got \(vm.phase)")
+        }
+        XCTAssertEqual(restored.id, active.id, "an unknown explicit ID falls through to the active conversation")
+    }
+}

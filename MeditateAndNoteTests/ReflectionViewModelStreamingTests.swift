@@ -7,7 +7,9 @@
 //  requests execute (up to two per response) and continue the same response,
 //  cancellation leaves no partial assistant message, and the third follow-up
 //  switches the next request to proposal mode. Overlapping sends (double-tap)
-//  are ignored: one user message, one model request.
+//  are ignored: one user message, one model request. Alert dismissal never
+//  drops the stashed consent action, and retry after a failed user-message
+//  persistence reloads instead of regenerating in a stale mode.
 //
 
 import XCTest
@@ -157,6 +159,51 @@ final class StubConsentStore: ReflectionConsentStore, @unchecked Sendable {
     }
 }
 
+/// Delegates to the real in-memory store and fails selected operations, so
+/// tests can drive the store-failure paths through the real manager.
+final actor FailingReflectionStore: ReflectionConversationStore {
+    struct Failure: Error {}
+
+    private let base: InMemoryReflectionConversationStore
+    /// `fetch(id:)` throws (explicit-ID resume failure).
+    private var failFetchByID = false
+    /// `save(_:)` throws (message/trace/proposal persistence failure).
+    private var failSave = false
+
+    init(seedConversations: [ReflectionConversation] = []) {
+        self.base = InMemoryReflectionConversationStore(seedConversations: seedConversations)
+    }
+
+    func setFailFetchByID(_ value: Bool) { failFetchByID = value }
+    func setFailSave(_ value: Bool) { failSave = value }
+
+    func fetch(id: UUID) async throws -> ReflectionConversation? {
+        if failFetchByID { throw Failure() }
+        return try await base.fetch(id: id)
+    }
+
+    func fetchActive() async throws -> ReflectionConversation? {
+        try await base.fetchActive()
+    }
+
+    func fetch(savedNoteIDs: [NoteID]) async throws -> [ReflectionConversation] {
+        try await base.fetch(savedNoteIDs: savedNoteIDs)
+    }
+
+    func save(_ conversation: ReflectionConversation) async throws {
+        if failSave { throw Failure() }
+        try await base.save(conversation)
+    }
+
+    func delete(id: UUID) async throws {
+        try await base.delete(id: id)
+    }
+
+    func deleteAll() async throws {
+        try await base.deleteAll()
+    }
+}
+
 /// Counts every manager call so tests can prove a code path touches nothing.
 actor RecordingReflections: ReflectionProvidable, ReflectionManageable {
     private let manager: ReflectionManager
@@ -302,6 +349,52 @@ struct ReflectionHarnessFactory {
     func pumpMainActor(_ times: Int = 5) async {
         for _ in 0..<times { await Task.yield() }
     }
+}
+
+/// Shared harness failure signal.
+struct ReflectionViewModelHarnessError: Error {}
+
+/// Drives a fresh conversation to an unsaved proposal ("one"–"three"
+/// follow-ups, then the proposal request). Shared by the save and resume
+/// suites so the scripted drive lives in exactly one place.
+@MainActor
+func makeConversationWithProposal(
+    store: InMemoryReflectionConversationStore,
+    notes: NoteManager,
+    extraProposalBodies: [String] = []
+) async throws -> (vm: ReflectionViewModel, manager: ReflectionManager, conversationID: UUID, proposalBody: String) {
+    let reflections = ReflectionManager(store: store, notes: notes)
+    var scripts: [[ScriptedReflectionGenerator.Step]] = [
+        [.completed(ReflectionResponse(callID: "call-1", text: "First reflection."))],
+        [.completed(ReflectionResponse(callID: "call-2", text: "Second reflection."))],
+        [.completed(ReflectionResponse(callID: "call-3", text: "Third reflection."))],
+        [.completed(ReflectionResponse(callID: "call-4", text: "Calm body, quiet mind, easy breath."))],
+    ]
+    for (offset, body) in extraProposalBodies.enumerated() {
+        scripts.append([.completed(ReflectionResponse(callID: "proposal-\(offset + 5)", text: body))])
+    }
+    let generator = ScriptedReflectionGenerator(scripts)
+    let vm = ReflectionViewModel(
+        meditation: ReflectionFixtures.meditation,
+        session: ReflectionFixtures.session,
+        conversationID: nil,
+        reflections: reflections,
+        generator: generator,
+        tools: StubReflectionTools(),
+        noteWriter: notes,
+        safetyGate: ReflectionSafetyGate(),
+        consent: StubConsentStore(acknowledged: true)
+    )
+    await vm.load()
+    await vm.send("one")
+    await vm.send("two")
+    await vm.send("three")
+    await vm.requestProposal()
+
+    guard case .conversation(let conversation) = vm.phase, conversation.proposal != nil else {
+        throw ReflectionViewModelHarnessError()
+    }
+    return (vm, reflections, conversation.id, "Calm body, quiet mind, easy breath.")
 }
 
 // MARK: - Tests
@@ -587,6 +680,108 @@ final class ReflectionViewModelStreamingTests: XCTestCase {
             return XCTFail("expected conversation, got \(vm.phase)")
         }
         XCTAssertEqual(conversation.messages.count, 3)
+    }
+
+    // MARK: Consent alert dismissal ownership
+
+    func testAlertDismissalBeforeContinueKeepsStashedAction() async throws {
+        let consent = StubConsentStore(acknowledged: false)
+        let generator = ScriptedReflectionGenerator([
+            [.completed(ReflectionResponse(callID: "call-1", text: "Hi there."))]
+        ])
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator, consent: consent)
+        await vm.load()
+
+        let sendTask = Task { await vm.send("I feel calm") }
+        await harness.pumpMainActor(10)
+        XCTAssertTrue(vm.showsConsentPrompt, "consent shown before first cloud processing")
+
+        // SwiftUI dismissal sequence: the alert's isPresented binding is set
+        // to false before the Continue action runs. Dismissal alone must not
+        // drop the stashed action — only Continue/Not-now decide its fate.
+        vm.showsConsentPrompt = false
+        await vm.acknowledgeConsentAndContinue()
+        await sendTask.value
+
+        XCTAssertFalse(vm.showsConsentPrompt)
+        XCTAssertTrue(consent.hasAcknowledgedCloudProcessing, "acknowledgement persisted")
+        XCTAssertEqual(generator.recordedRequests.count, 1, "the stashed send survived dismissal + continue")
+        let stored = try await store.fetchActive()
+        XCTAssertEqual(stored?.messages.filter { $0.role == .user }.count, 1, "the first message persisted exactly once")
+    }
+
+    func testNotNowDropsStashedActionWithoutRequest() async throws {
+        let consent = StubConsentStore(acknowledged: false)
+        let generator = ScriptedReflectionGenerator([
+            [.completed(ReflectionResponse(callID: "call-1", text: "Hi there."))]
+        ])
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator, consent: consent)
+        await vm.load()
+
+        let sendTask = Task { await vm.send("I feel calm") }
+        await harness.pumpMainActor(10)
+        XCTAssertTrue(vm.showsConsentPrompt)
+
+        vm.showsConsentPrompt = false // alert dismissal
+        vm.declineConsent()           // "Not now"
+        await sendTask.value
+
+        XCTAssertFalse(vm.showsConsentPrompt)
+        XCTAssertFalse(consent.hasAcknowledgedCloudProcessing, "Not now does not acknowledge")
+        XCTAssertEqual(generator.recordedRequests.count, 0, "no model request after decline")
+        let stored = try await store.fetchActive()
+        XCTAssertEqual(stored?.messages.count, 1, "opener only; the draft was not persisted")
+    }
+
+    // MARK: Retry after persistence failure
+
+    func testRetryAfterUserMessagePersistenceFailureReloads() async throws {
+        let generator = ScriptedReflectionGenerator([
+            [.completed(ReflectionResponse(callID: "call-1", text: "That sounds grounding."))]
+        ])
+        let store = FailingReflectionStore()
+        let notes = NoteManager(local: InMemoryNoteDataSource(), eventBus: DomainEventBus())
+        await notes.refresh()
+        let manager = ReflectionManager(store: store, notes: notes)
+        let vm = ReflectionViewModel(
+            meditation: ReflectionFixtures.meditation,
+            session: ReflectionFixtures.session,
+            conversationID: nil,
+            reflections: manager,
+            generator: generator,
+            tools: StubReflectionTools(),
+            noteWriter: RecordingNoteWriter(),
+            safetyGate: ReflectionSafetyGate(),
+            consent: StubConsentStore(acknowledged: true)
+        )
+        await vm.load()
+
+        await vm.send("first")
+        XCTAssertEqual(generator.recordedRequests.count, 1)
+
+        // The next send's user message fails to persist (draft set first,
+        // as the composer binding would).
+        await store.setFailSave(true)
+        vm.draftText = "second"
+        await vm.send(vm.draftText)
+        guard case .failure(.unavailable) = vm.phase else {
+            return XCTFail("expected typed failure, got \(vm.phase)")
+        }
+        XCTAssertEqual(generator.recordedRequests.count, 1, "no additional model request when the user message failed to persist")
+        XCTAssertEqual(vm.draftText, "second", "the draft survives the failed send")
+
+        await store.setFailSave(false)
+        await vm.retryLastAction()
+
+        // Retry fell back to load(): no regeneration over a stale mode, so
+        // the transcript never gains a model message without its user message.
+        XCTAssertEqual(generator.recordedRequests.count, 1, "retry reloaded instead of regenerating")
+        guard case .conversation(let conversation) = vm.phase else {
+            return XCTFail("expected conversation after retry, got \(vm.phase)")
+        }
+        XCTAssertEqual(conversation.messages.count, 3, "opener + first user + first assistant")
+        let stored = try await store.fetchActive()
+        XCTAssertEqual(stored?.messages.count, 3)
     }
 
     // MARK: Double-tap guards
