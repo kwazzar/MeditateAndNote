@@ -8,11 +8,7 @@
 //
 
 import Foundation
-
-protocol ReflectionConsentStore: Sendable {
-    var hasAcknowledgedCloudProcessing: Bool { get async }
-    func acknowledgeCloudProcessing() async
-}
+import MeditateAndNoteCore
 
 /// Persists the acknowledgement in `UserDefaults`, mirroring the
 /// `UserDefaultsReminderSettingsStore` style.
