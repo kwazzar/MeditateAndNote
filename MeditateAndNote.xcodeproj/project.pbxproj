@@ -17,6 +17,10 @@
 		RF0000A12026121100000003 /* CloudReflectionServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121100000004 /* CloudReflectionServiceTests.swift */; };
 		RF0000A12026121100000005 /* ReflectionSSEParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121100000006 /* ReflectionSSEParser.swift */; };
 		RF0000A12026121100000007 /* CloudReflectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121100000008 /* CloudReflectionService.swift */; };
+		RF0000A12026121200000007 /* ReflectionSafetyGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121200000008 /* ReflectionSafetyGateTests.swift */; };
+		RF0000A12026121200000001 /* ReflectionSafetyGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121200000002 /* ReflectionSafetyGate.swift */; };
+		RF0000A12026121200000003 /* CrisisSupportView.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121200000004 /* CrisisSupportView.swift */; };
+		RF0000A12026121200000005 /* UserDefaultsReflectionConsentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121200000006 /* UserDefaultsReflectionConsentStore.swift */; };
 		RF0000A12026120900000003 /* InMemoryReflectionConversationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */; };
 		RF0000A12026120900000005 /* ReflectionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026120900000006 /* ReflectionManager.swift */; };
 		RF0000A1202612090000000A /* PracticeHistoryProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A1202612090000000B /* PracticeHistoryProvider.swift */; };
@@ -349,6 +353,10 @@
 		RF0000A12026121100000004 /* CloudReflectionServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudReflectionServiceTests.swift; sourceTree = "<group>"; };
 		RF0000A12026121100000006 /* ReflectionSSEParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionSSEParser.swift; sourceTree = "<group>"; };
 		RF0000A12026121100000008 /* CloudReflectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudReflectionService.swift; sourceTree = "<group>"; };
+		RF0000A12026121200000008 /* ReflectionSafetyGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionSafetyGateTests.swift; sourceTree = "<group>"; };
+		RF0000A12026121200000002 /* ReflectionSafetyGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionSafetyGate.swift; sourceTree = "<group>"; };
+		RF0000A12026121200000004 /* CrisisSupportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CrisisSupportView.swift; sourceTree = "<group>"; };
+		RF0000A12026121200000006 /* UserDefaultsReflectionConsentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsReflectionConsentStore.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InMemoryReflectionConversationStore.swift; sourceTree = "<group>"; };
 		RF0000A12026120900000006 /* ReflectionManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionManager.swift; sourceTree = "<group>"; };
 		RF0000A1202612090000000B /* PracticeHistoryProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PracticeHistoryProvider.swift; sourceTree = "<group>"; };
@@ -729,6 +737,7 @@
 				RF0000A12026120900000011 /* ReflectionToolTests.swift */,
 				RF0000A12026121100000002 /* ReflectionRemoteProtocolTests.swift */,
 				RF0000A12026121100000004 /* CloudReflectionServiceTests.swift */,
+				RF0000A12026121200000008 /* ReflectionSafetyGateTests.swift */,
 				DD0000012026082800000001 /* CoreDataManagerTests.swift */,
 				DD0000022026082800000002 /* CoreDataNoteDataSourceTests.swift */,
 				DD0000032026082800000003 /* CoreDataSessionStoreTests.swift */,
@@ -850,6 +859,7 @@
 				BR0000052026102200000203 /* CoreDataBookmarkStore.swift */,
 				RF0000A12026120900000004 /* InMemoryReflectionConversationStore.swift */,
 				RF0000A12026121000000004 /* CoreDataReflectionConversationStore.swift */,
+				RF0000A12026121200000006 /* UserDefaultsReflectionConsentStore.swift */,
 			);
 			path = Persistence;
 			sourceTree = "<group>";
@@ -863,6 +873,15 @@
 				RF0000A1202612090000000F /* ReflectionToolCoordinator.swift */,
 				RF0000A12026121100000006 /* ReflectionSSEParser.swift */,
 				RF0000A12026121100000008 /* CloudReflectionService.swift */,
+				RF0000A12026121200000002 /* ReflectionSafetyGate.swift */,
+			);
+			path = Reflection;
+			sourceTree = "<group>";
+		};
+		RF0000A12026121200000009 /* Reflection */ = {
+			isa = PBXGroup;
+			children = (
+				RF0000A12026121200000004 /* CrisisSupportView.swift */,
 			);
 			path = Reflection;
 			sourceTree = "<group>";
@@ -977,6 +996,7 @@
 				E31DE9A32E6C84EA00C330DC /* MeditationSelect */,
 				E36187842D68D087000E326D /* Components */,
 				AA00000220260903C00009 /* Settings */,
+				RF0000A12026121200000009 /* Reflection */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -1299,6 +1319,7 @@
 				RF0000A12026120900000010 /* ReflectionToolTests.swift in Sources */,
 				RF0000A12026121100000001 /* ReflectionRemoteProtocolTests.swift in Sources */,
 				RF0000A12026121100000003 /* CloudReflectionServiceTests.swift in Sources */,
+				RF0000A12026121200000007 /* ReflectionSafetyGateTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1384,6 +1405,9 @@
 				RF0000A1202612090000000E /* ReflectionToolCoordinator.swift in Sources */,
 				RF0000A12026121100000005 /* ReflectionSSEParser.swift in Sources */,
 				RF0000A12026121100000007 /* CloudReflectionService.swift in Sources */,
+				RF0000A12026121200000001 /* ReflectionSafetyGate.swift in Sources */,
+				RF0000A12026121200000003 /* CrisisSupportView.swift in Sources */,
+				RF0000A12026121200000005 /* UserDefaultsReflectionConsentStore.swift in Sources */,
 				CC0000032026082800000007 /* CoreDataSessionStore.swift in Sources */,
 				CC0000042026082800000008 /* CoreDataStreakStore.swift in Sources */,
 				992C2F67A6302B0D79342F66 /* MeditationCompletionView.swift in Sources */,
