@@ -55,6 +55,10 @@ final class ReflectionViewModel {
     private var generationTask: Task<Void, Never>?
     private var conversation: ReflectionConversation?
     private var pendingCloudAction: (@MainActor () async -> Void)?
+    /// Synchronous re-entrancy guard, set before any await: overlapping
+    /// sends (double-tap) are dropped, so one draft produces exactly one
+    /// user message and one model request.
+    private var isCloudActionInFlight = false
     private var retryMode: ReflectionGenerationMode?
     /// Up to two executed tool requests per model response; a third tool
     /// request in the same response is unexpected and fails it typed.
@@ -122,8 +126,12 @@ final class ReflectionViewModel {
     }
 
     private func adopt(_ conversation: ReflectionConversation) {
+        let previousProposalBody = self.conversation?.proposal?.body
         self.conversation = conversation
-        if let proposal = conversation.proposal {
+        // Prefill from the proposal, but never clobber user edits: an
+        // adopted new proposal refreshes only an untouched body.
+        if let proposal = conversation.proposal,
+           proposalBody.isEmpty || proposalBody == previousProposalBody {
             proposalBody = proposal.body
         }
         phase = .conversation(conversation)
@@ -170,6 +178,9 @@ final class ReflectionViewModel {
     // MARK: - Consent gate
 
     private func runCloudAction(_ action: @MainActor @escaping () async -> Void) async {
+        guard !isCloudActionInFlight else { return }
+        isCloudActionInFlight = true
+        defer { isCloudActionInFlight = false }
         if await consent.hasAcknowledgedCloudProcessing {
             await action()
         } else {
@@ -183,6 +194,8 @@ final class ReflectionViewModel {
         showsConsentPrompt = false
         if let action = pendingCloudAction {
             pendingCloudAction = nil
+            isCloudActionInFlight = true
+            defer { isCloudActionInFlight = false }
             await action()
         }
     }
@@ -251,7 +264,12 @@ final class ReflectionViewModel {
     /// view leaves the screen afterwards.
     func discardConversation() async {
         guard let current = conversation else { return }
-        try? await reflections.discard(conversationID: current.id)
+        do {
+            try await reflections.discard(conversationID: current.id)
+        } catch {
+            phase = .failure(.unavailable)
+            return
+        }
         conversation = nil
         phase = .loading
     }
@@ -272,7 +290,7 @@ final class ReflectionViewModel {
     /// retry), then marks the conversation saved. A second save is a no-op.
     func saveProposal() async throws {
         guard case .conversation(let current) = phase, current.status == .active,
-              let proposal = current.proposal else { return }
+              current.proposal != nil else { return }
         let note = Note(
             id: NoteID(rawValue: current.id),
             title: NoteTitle("Reflection · \(current.meditationSnapshot.title)"),

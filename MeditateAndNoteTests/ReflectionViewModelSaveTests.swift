@@ -3,8 +3,9 @@
 //  MeditateAndNoteTests
 //
 //  Saving the note proposal: one deterministic Note per conversation, no
-//  second note or second noteCreated event on a second save, and no note
-//  while the proposal is unapproved.
+//  second note or second noteCreated event on a second save, no note while
+//  the proposal is unapproved, and a new proposal never overwrites user
+//  edits to the proposal body.
 //
 
 import XCTest
@@ -39,7 +40,8 @@ final class ReflectionViewModelSaveTests: XCTestCase {
     /// Drives a fresh conversation to an unsaved proposal, then hands the
     /// whole harness to the save tests.
     func makeProposalHarness(
-        proposalBody: String = "Calm body, quiet mind, easy breath."
+        proposalBody: String = "Calm body, quiet mind, easy breath.",
+        extraProposalBodies: [String] = []
     ) async throws -> ProposalHarness {
         let store = InMemoryReflectionConversationStore()
         let eventBus = DomainEventBus()
@@ -50,12 +52,16 @@ final class ReflectionViewModelSaveTests: XCTestCase {
         let notes = NoteManager(local: InMemoryNoteDataSource(), eventBus: eventBus)
         await notes.refresh()
         let reflections = ReflectionManager(store: store, notes: notes)
-        let generator = ScriptedReflectionGenerator([
+        var scripts: [[ScriptedReflectionGenerator.Step]] = [
             [.completed(ReflectionResponse(callID: "call-1", text: "First reflection."))],
             [.completed(ReflectionResponse(callID: "call-2", text: "Second reflection."))],
             [.completed(ReflectionResponse(callID: "call-3", text: "Third reflection."))],
             [.completed(ReflectionResponse(callID: "call-4", text: proposalBody))],
-        ])
+        ]
+        for (offset, body) in extraProposalBodies.enumerated() {
+            scripts.append([.completed(ReflectionResponse(callID: "proposal-\(offset + 5)", text: body))])
+        }
+        let generator = ScriptedReflectionGenerator(scripts)
         let vm = ReflectionViewModel(
             meditation: ReflectionFixtures.meditation,
             session: ReflectionFixtures.session,
@@ -132,5 +138,32 @@ final class ReflectionViewModelSaveTests: XCTestCase {
         let notes = await harness.notes.currentNotes
         XCTAssertTrue(notes.isEmpty, "no note before the user approves")
         XCTAssertEqual(harness.noteCreatedCounter.value, 0)
+    }
+
+    // MARK: Proposal adoption vs. user edits
+
+    func testNewProposalAdoptionPreservesEditedProposalBody() async throws {
+        let harness = try await makeProposalHarness()
+        let edited = "My own edited words."
+        harness.vm.proposalBody = edited
+
+        // A second proposal (another "Draft a note") must not clobber the edit.
+        await harness.vm.requestProposal()
+
+        XCTAssertEqual(harness.vm.proposalBody, edited, "the user's edits survive a new proposal")
+        let stored = try await harness.store.fetch(id: harness.conversationID)
+        XCTAssertNotNil(stored?.proposal, "the new proposal was still adopted into the conversation")
+    }
+
+    func testUneditedProposalBodyIsReplacedByNewProposal() async throws {
+        let harness = try await makeProposalHarness(extraProposalBodies: ["A sharper draft."])
+
+        await harness.vm.requestProposal()
+
+        XCTAssertEqual(
+            harness.vm.proposalBody,
+            "A sharper draft.",
+            "an untouched body still follows the newest proposal"
+        )
     }
 }

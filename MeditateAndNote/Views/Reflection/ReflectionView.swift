@@ -110,7 +110,9 @@ struct ReflectionView: View {
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if conversation.status == .active {
+            // Once a note draft exists the conversation is concluded: the
+            // proposal area (Edit / Save / Discard) takes over.
+            if conversation.status == .active, conversation.proposal == nil {
                 composer
             }
         }

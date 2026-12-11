@@ -6,7 +6,8 @@
 //  before the model request, text deltas stay out of the transcript, tool
 //  requests execute (up to two per response) and continue the same response,
 //  cancellation leaves no partial assistant message, and the third follow-up
-//  switches the next request to proposal mode.
+//  switches the next request to proposal mode. Overlapping sends (double-tap)
+//  are ignored: one user message, one model request.
 //
 
 import XCTest
@@ -586,5 +587,55 @@ final class ReflectionViewModelStreamingTests: XCTestCase {
             return XCTFail("expected conversation, got \(vm.phase)")
         }
         XCTAssertEqual(conversation.messages.count, 3)
+    }
+
+    // MARK: Double-tap guards
+
+    func testOverlappingSendsPersistOneUserMessageAndOneRequest() async throws {
+        let generator = ScriptedReflectionGenerator([
+            .completed(ReflectionResponse(callID: "call-1", text: "That sounds grounding."))
+        ])
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator)
+        await vm.load()
+
+        // Two rapid taps: both land before isGenerating flips.
+        async let first: Void = vm.send("I feel calm")
+        async let second: Void = vm.send("I feel calm")
+        _ = await (first, second)
+
+        XCTAssertEqual(generator.recordedRequests.count, 1, "one model request for the double-tap")
+        let stored = try await store.fetchActive()
+        let userMessages = stored?.messages.filter { $0.role == .user } ?? []
+        XCTAssertEqual(userMessages.count, 1, "the user message is persisted exactly once")
+        XCTAssertEqual(userMessages.first?.text, "I feel calm")
+        XCTAssertEqual(stored?.messages.count, 3, "opener + one user + one assistant")
+    }
+
+    func testOverlappingDraftNoteRequestsGenerateOneProposal() async throws {
+        let generator = ScriptedReflectionGenerator([
+            [.completed(ReflectionResponse(callID: "call-1", text: "First reflection."))],
+            [.completed(ReflectionResponse(callID: "call-2", text: "Second reflection."))],
+            [.completed(ReflectionResponse(callID: "call-3", text: "Third reflection."))],
+            [.completed(ReflectionResponse(callID: "call-4", text: "Calm body, quiet mind, easy breath."))],
+        ])
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator)
+        await vm.load()
+        await vm.send("one")
+        await vm.send("two")
+        await vm.send("three")
+
+        // Two rapid taps on "Draft a note from this reflection".
+        async let first: Void = vm.requestProposal()
+        async let second: Void = vm.requestProposal()
+        _ = await (first, second)
+
+        XCTAssertEqual(
+            generator.recordedRequests.map(\.mode),
+            [.followUp, .followUp, .followUp, .proposal],
+            "exactly one proposal request for the double-tap"
+        )
+        let stored = try await store.fetchActive()
+        XCTAssertNotNil(stored?.proposal)
+        XCTAssertEqual(vm.proposalBody, "Calm body, quiet mind, easy breath.")
     }
 }
