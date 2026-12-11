@@ -56,10 +56,9 @@ final class ReflectionViewModel {
     private var conversation: ReflectionConversation?
     private var pendingCloudAction: (@MainActor () async -> Void)?
     private var retryMode: ReflectionGenerationMode?
-    /// One executed tool request per model response; a second tool request in
-    /// the same response is unexpected and fails it typed (the loop is thereby
-    /// bounded at two passes).
-    private static let maxToolRequestsPerResponse = 1
+    /// Up to two executed tool requests per model response; a third tool
+    /// request in the same response is unexpected and fails it typed.
+    private static let maxToolRequestsPerResponse = 2
 
     init(
         meditation: Meditation?,
@@ -318,7 +317,7 @@ final class ReflectionViewModel {
                 case .toolRequest(let toolRequest):
                     toolRequestsSeen += 1
                     guard toolRequestsSeen <= Self.maxToolRequestsPerResponse else {
-                        throw ReflectionGenerationError.protocolInvalid("Unexpected second tool request in one response")
+                        throw ReflectionGenerationError.protocolInvalid("Unexpected third tool request in one response")
                     }
                     let result = try await tools.execute(toolRequest)
                     let trace = ReflectionToolTrace(

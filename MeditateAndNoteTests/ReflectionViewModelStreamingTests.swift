@@ -4,7 +4,7 @@
 //
 //  Streaming behavior of the Reflection ViewModel: the user message persists
 //  before the model request, text deltas stay out of the transcript, tool
-//  requests execute once per response and continue the same response,
+//  requests execute (up to two per response) and continue the same response,
 //  cancellation leaves no partial assistant message, and the third follow-up
 //  switches the next request to proposal mode.
 //
@@ -419,6 +419,46 @@ final class ReflectionViewModelStreamingTests: XCTestCase {
         XCTAssertEqual(stored?.toolTraces.count, 1, "trace persisted")
     }
 
+    func testTwoToolRequestsExecuteAndContinueSameResponse() async throws {
+        let summary = PracticeSummary(sessionCount: 4, totalMinutes: 90, currentStreakDays: 2)
+        let tools = StubReflectionTools(result: .practiceSummary(summary))
+        let first = ReflectionToolRequest(
+            callID: "tool-1",
+            tool: .practiceSummary,
+            arguments: .practiceSummary(PracticeSummaryQuery(daysBack: 30))
+        )
+        let second = ReflectionToolRequest(
+            callID: "tool-2",
+            tool: .findReflections,
+            arguments: .findReflections(FindReflectionsQuery(query: "calm", limit: 2))
+        )
+        let generator = ScriptedReflectionGenerator([
+            .tool(first),
+            .tool(second),
+            .delta("Both tools came back."),
+            .completed(ReflectionResponse(callID: "call-1", text: "Both tools came back."))
+        ])
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator, tools: tools)
+        await vm.load()
+
+        await vm.send("What have I noticed?")
+
+        // Both tool requests executed and the response continued in one stream.
+        XCTAssertEqual(generator.recordedRequests.count, 1, "one model request for the whole response")
+        XCTAssertEqual(tools.executedRequests, [first, second])
+
+        guard case .conversation(let conversation) = vm.phase else {
+            return XCTFail("expected conversation, got \(vm.phase)")
+        }
+        XCTAssertEqual(conversation.toolTraces.map(\.callID), ["tool-1", "tool-2"])
+        XCTAssertEqual(conversation.messages.count, 3, "opener + user + completed assistant message")
+        XCTAssertEqual(conversation.messages.last?.text, "Both tools came back.")
+        XCTAssertFalse(vm.isGenerating)
+
+        let stored = try await store.fetch(id: conversation.id)
+        XCTAssertEqual(stored?.toolTraces.count, 2, "both traces persisted")
+    }
+
     func testCancelLeavesNoPartialAssistantMessage() async throws {
         let generator = ScriptedReflectionGenerator([
             .delta("You sound"),
@@ -484,7 +524,7 @@ final class ReflectionViewModelStreamingTests: XCTestCase {
 
     // MARK: Supporting behavior
 
-    func testSecondToolRequestInOneResponseFailsTyped() async throws {
+    func testThirdToolRequestInOneResponseFailsTyped() async throws {
         let tools = StubReflectionTools()
         let first = ReflectionToolRequest(
             callID: "tool-1",
@@ -496,19 +536,28 @@ final class ReflectionViewModelStreamingTests: XCTestCase {
             tool: .findReflections,
             arguments: .findReflections(FindReflectionsQuery(query: "calm", limit: 2))
         )
+        let third = ReflectionToolRequest(
+            callID: "tool-3",
+            tool: .practiceSummary,
+            arguments: .practiceSummary(PracticeSummaryQuery(daysBack: 7))
+        )
         let generator = ScriptedReflectionGenerator([
-            [.tool(first), .tool(second), .completed(ReflectionResponse(callID: "call-1", text: "done"))]
+            [.tool(first), .tool(second), .tool(third), .completed(ReflectionResponse(callID: "call-1", text: "done"))]
         ])
-        let (vm, _, _, _) = await harness.makeHarness(generator: generator, tools: tools)
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator, tools: tools)
         await vm.load()
 
         await vm.send("How have I been?")
 
-        XCTAssertEqual(tools.executedRequests, [first], "only the first tool request executes")
+        XCTAssertEqual(tools.executedRequests, [first, second], "only the first two tool requests execute")
         XCTAssertEqual(generator.recordedRequests.count, 1)
         guard case .failure(.protocolInvalid) = vm.phase else {
             return XCTFail("expected a typed protocol failure, got \(vm.phase)")
         }
+        guard let conversation = try await store.fetchActive() else {
+            return XCTFail("expected the persisted conversation")
+        }
+        XCTAssertEqual(conversation.messages.count, 2, "opener + user; no completed assistant message persisted")
     }
 
     func testFirstCloudActionWaitsForConsentAcknowledgement() async throws {
