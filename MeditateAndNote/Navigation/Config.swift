@@ -21,5 +21,14 @@ public enum Config {
         let value = (Bundle.main.object(forInfoDictionaryKey: "AIDraftEndpoint") as? String) ?? ""
         return value.trimmingCharacters(in: .whitespacesAndNewlines)
     }
+    /// Hosted guided-reflection endpoint (our proxy). Empty hides the
+    /// post-meditation "Guided reflection" entry point.
+    public static var reflectionEndpoint: String {
+        let value = (Bundle.main.object(forInfoDictionaryKey: "ReflectionEndpoint") as? String) ?? ""
+        return value.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    public static var reflectionEnabled: Bool {
+        !reflectionEndpoint.isEmpty
+    }
     public static let proEntitlementID: String = "premium"
 }

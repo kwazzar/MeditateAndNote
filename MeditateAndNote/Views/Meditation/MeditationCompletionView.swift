@@ -6,7 +6,7 @@ struct MeditationCompletionView: View {
     @Environment(ThemeManager.self) private var themeManager
 
     let meditation: Meditation
-    let duration: MeditationDuration
+    let session: MeditationSession
 
     var body: some View {
         VStack(spacing: 32) {
@@ -50,7 +50,7 @@ private extension MeditationCompletionView {
         VStack(spacing: 12) {
             infoRow(icon: "leaf.fill", label: meditation.title.rawValue)
             infoRow(icon: "wind", label: meditation.breathingStyle.rawValue)
-            infoRow(icon: "clock", label: formatDuration(duration.rawValue))
+            infoRow(icon: "clock", label: formatDuration(session.duration.seconds))
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 16)
@@ -94,6 +94,28 @@ private extension MeditationCompletionView {
                 )
             }
 
+            if Config.reflectionEnabled {
+                Button(action: {
+                    router.navigate(to: .push(.guidedReflection(
+                        meditation: meditation,
+                        session: session
+                    )))
+                }) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "text.bubble")
+                        Text("Guided reflection")
+                    }
+                    .font(.headline)
+                    .foregroundColor(themeManager.current.textPrimary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                    .background(
+                        RoundedRectangle(cornerRadius: 14)
+                            .fill(themeManager.current.toolbarBackground)
+                    )
+                }
+            }
+
             Button(action: {
                 router.navigate(to: .tab(.home))
             }) {
@@ -125,7 +147,10 @@ struct MeditationCompletionView_Previews: PreviewProvider {
                 title: MeditationTitle("Calm Breath"),
                 breathingStyle: .fourSevenEight
             ),
-            duration: .fiveMin
+            session: MeditationSession(
+                meditationId: MeditationID(rawValue: "preview"),
+                duration: SessionDuration(.fiveMin)
+            )
         )
         .environment(Router.previewRouter())
         .environment(ThemeManager())

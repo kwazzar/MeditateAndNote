@@ -38,7 +38,9 @@ enum PushDestination: Hashable, Sendable, CustomStringConvertible {
     case newNoteAfterMeditation
     case noteDetails(noteId: NoteID)
     case meditation(_ meditation: Meditation)
-    case meditationCompletion(meditation: Meditation, duration: MeditationDuration)
+    case meditationCompletion(meditation: Meditation, session: MeditationSession)
+    case guidedReflection(meditation: Meditation, session: MeditationSession)
+    case reflection(conversationID: UUID)
     case streakDetail
     case settings
 
@@ -52,8 +54,12 @@ enum PushDestination: Hashable, Sendable, CustomStringConvertible {
             return ".noteDetails(\(noteId))"
         case let .meditation(meditation):
             return ".meditation(\(meditation))"
-        case let .meditationCompletion(meditation, duration):
-            return ".meditationCompletion(\(meditation), \(duration.rawValue)s)"
+        case let .meditationCompletion(meditation, session):
+            return ".meditationCompletion(\(meditation), \(session.id.rawValue.uuidString.prefix(8)))"
+        case let .guidedReflection(meditation, session):
+            return ".guidedReflection(\(meditation), \(session.id.rawValue.uuidString.prefix(8)))"
+        case let .reflection(conversationID):
+            return ".reflection(\(conversationID.uuidString.prefix(8)))"
         case .streakDetail:
             return ".streakDetail"
         case .settings:

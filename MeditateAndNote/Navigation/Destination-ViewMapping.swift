@@ -19,8 +19,11 @@ import SwiftUI
                 NoteEditorView(viewModel: container.makeNoteEditorViewModel(noteId: noteId))
             case .meditation(_ : let meditation):
                 MeditationView(viewModel: container.makeMeditationViewModel(for: meditation))
-            case let .meditationCompletion(meditation, duration):
-                MeditationCompletionView(meditation: meditation, duration: duration)
+            case let .meditationCompletion(meditation, session):
+                MeditationCompletionView(meditation: meditation, session: session)
+            case .guidedReflection, .reflection:
+                // shortcut: placeholder until Task 9/10 add ReflectionView.
+                EmptyView()
             case .streakDetail:
                 StreakDetailView(
                     insightsViewModel: container.makeInsightsViewModel()

@@ -2,6 +2,11 @@
 // The real key is NOT committed: put it in Debug.local.xcconfig (gitignored),
 // which is optionally included below and overrides the placeholder.
 REVENUECAT_API_KEY = test_REPLACE_ME
+
+// The hosted guided-reflection endpoint (our proxy). Defined before the
+// include so a gitignored Debug.local.xcconfig can override it.
+REFLECTION_ENDPOINT = https://meditate-and-note-ai.vercel.app/api/reflection
+
 #include? "Debug.local.xcconfig"
 
 // The hosted AI provider (our proxy). It carries the provider key, so the app

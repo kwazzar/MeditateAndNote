@@ -148,6 +148,35 @@ final class RouterTests: XCTestCase {
         XCTAssertNil(router.identifierTab)
     }
 
+    // MARK: - Reflection destinations
+
+    func testMeditationCompletionAndReflectionDestinationsAreHashableAndDescribed() {
+        let sample = Meditation(id: "m1", title: "Calm", breathingStyle: .box)
+        let session = MeditationSession(meditationId: MeditationID(rawValue: "m1"),
+                                        duration: SessionDuration(.oneMin))
+        let conversationID = UUID()
+
+        let completion = PushDestination.meditationCompletion(meditation: sample, session: session)
+        let guided = PushDestination.guidedReflection(meditation: sample, session: session)
+        let reflection = PushDestination.reflection(conversationID: conversationID)
+
+        XCTAssertEqual(completion.description,
+                       ".meditationCompletion(\(sample), \(session.id.rawValue.uuidString.prefix(8)))")
+        XCTAssertEqual(guided.description,
+                       ".guidedReflection(\(sample), \(session.id.rawValue.uuidString.prefix(8)))")
+        XCTAssertEqual(reflection.description,
+                       ".reflection(\(conversationID.uuidString.prefix(8)))")
+
+        XCTAssertEqual(completion, PushDestination.meditationCompletion(meditation: sample, session: session),
+                       "The same session must produce an equal destination")
+        XCTAssertNotEqual(completion, PushDestination.meditationCompletion(
+            meditation: sample,
+            session: MeditationSession(meditationId: MeditationID(rawValue: "m1"),
+                                       duration: SessionDuration(.oneMin))
+        ), "A different session identity must produce a distinct destination")
+        XCTAssertEqual(Set([reflection, reflection]).count, 1)
+    }
+
     func testResignActive_topLevel_isNoOp() {
         let root = makeRoot()
         root.setActive()
@@ -252,8 +281,11 @@ final class DestinationTests: XCTestCase {
         XCTAssertEqual(PushDestination.streakDetail.description, ".streakDetail")
         XCTAssertEqual(PushDestination.settings.description, ".settings")
         XCTAssertEqual(PushDestination.meditation(sample).description, ".meditation(\(sample))")
-        let completion = PushDestination.meditationCompletion(meditation: sample, duration: .oneMin)
-        XCTAssertEqual(completion.description, ".meditationCompletion(\(sample), \(MeditationDuration.oneMin.rawValue)s)")
+        let completionSession = MeditationSession(meditationId: MeditationID(rawValue: "m1"),
+                                                  duration: SessionDuration(.oneMin))
+        let completion = PushDestination.meditationCompletion(meditation: sample, session: completionSession)
+        XCTAssertEqual(completion.description,
+                       ".meditationCompletion(\(sample), \(completionSession.id.rawValue.uuidString.prefix(8)))")
     }
 
     func testSheetDestinationIdentifiability() {

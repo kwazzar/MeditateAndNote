@@ -190,10 +190,10 @@ private extension MeditationView {
             case .paused:
                 viewModel.resume()
             case .finished:
-                if let duration = viewModel.completedDuration {
+                if let session = viewModel.completedSession {
                     router.navigate(to: .push(.meditationCompletion(
                         meditation: viewModel.meditation,
-                        duration: duration
+                        session: session
                     )))
                 }
             }

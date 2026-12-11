@@ -6,6 +6,8 @@
 	<string>$(AI_DRAFT_ENDPOINT)</string>
 	<key>FirebaseAutomaticScreenReportingEnabled</key>
 	<false/>
+	<key>ReflectionEndpoint</key>
+	<string>$(REFLECTION_ENDPOINT)</string>
 	<key>RevenueCatAPIKey</key>
 	<string>$(REVENUECAT_API_KEY)</string>
 </dict>

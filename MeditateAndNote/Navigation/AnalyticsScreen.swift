@@ -17,6 +17,8 @@ extension PushDestination {
         case .noteDetails: return "note_details"
         case .meditation: return "meditation"
         case .meditationCompletion: return "meditation_completion"
+        case .guidedReflection: return "guided_reflection"
+        case .reflection: return "reflection"
         case .streakDetail: return "streak_detail"
         case .settings: return "settings"
         }

@@ -74,6 +74,22 @@ final class MeditationViewModelTests: XCTestCase {
         XCTAssertEqual(vm.completedDuration, .threeMin, "Completion carries the duration the session was started with")
     }
 
+    // MARK: - completedSession linkage
+
+    func testCompletedEventRetainsExactMeditationSessionID() throws {
+        let vm = makeSUT()
+        vm.start(with: .oneMin, countdown: 0)
+
+        XCTAssertTrue(vm.advanceToCompletion())
+
+        guard case let .meditationCompleted(published) = capture.events.last else {
+            return XCTFail("Expected a meditationCompleted event")
+        }
+        XCTAssertEqual(vm.completedSession, published,
+                       "Navigation must link the exact session the completed event carried")
+        XCTAssertEqual(vm.completedSession?.id, published.id)
+    }
+
     // MARK: - Domain event + sound on completion
 
     func testCompletion_publishesMeditationCompletedEvent() throws {
