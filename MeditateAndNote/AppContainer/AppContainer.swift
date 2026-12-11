@@ -37,6 +37,7 @@ final class AppContainer: @unchecked Sendable {
     private lazy var search = SearchScope()
     private lazy var settings = SettingsScope()
     private lazy var books = BookScope(noteWriter: notes.manager, eventBus: eventBus)
+    private lazy var reflection = ReflectionScope(notes: notes.manager, sessions: meditation.store)
     @MainActor private lazy var subscription = SubscriptionScope(eventBus: eventBus)
 
     /// Cross-cutting analytics adapter. Firebase lives behind `AnalyticsTracking`.
@@ -77,7 +78,8 @@ final class AppContainer: @unchecked Sendable {
     /// per body pass, plus a `UserDefaults` write from `restoreLastSelected`.
     @MainActor private lazy var mainViewModel = MainViewModel(
         meditationService: meditation.service,
-        selectionStore: meditation.selectionStore
+        selectionStore: meditation.selectionStore,
+        reflections: reflection.manager
     )
     @MainActor private lazy var meditateSelectViewModel = MeditateSelectViewModel(
         meditationService: meditation.service,
@@ -131,6 +133,7 @@ final class AppContainer: @unchecked Sendable {
         if MeditationScope.handles(event) { result.append(meditation) }
         if SearchScope.handles(event) { result.append(search) }
         if AnalyticsScope.handles(event) { result.append(analytics) }
+        if ReflectionScope.handles(event) { result.append(reflection) }
         return result
     }
 
@@ -178,6 +181,16 @@ final class AppContainer: @unchecked Sendable {
             meditation: meditation,
             eventBus: eventBus
         )
+    }
+
+    @MainActor
+    func makeReflectionViewModel(meditation: Meditation, session: MeditationSession) -> ReflectionViewModel {
+        reflection.makeViewModel(meditation: meditation, session: session)
+    }
+
+    @MainActor
+    func makeReflectionViewModel(conversationID: UUID) -> ReflectionViewModel {
+        reflection.makeViewModel(conversationID: conversationID)
     }
 
     @MainActor

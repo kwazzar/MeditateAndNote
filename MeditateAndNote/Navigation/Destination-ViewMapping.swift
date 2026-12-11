@@ -21,9 +21,13 @@ import SwiftUI
                 MeditationView(viewModel: container.makeMeditationViewModel(for: meditation))
             case let .meditationCompletion(meditation, session):
                 MeditationCompletionView(meditation: meditation, session: session)
-            case .guidedReflection, .reflection:
-                // shortcut: placeholder until Task 9/10 add ReflectionView.
-                EmptyView()
+            case let .guidedReflection(meditation, session):
+                ReflectionView(viewModel: container.makeReflectionViewModel(
+                    meditation: meditation,
+                    session: session
+                ))
+            case let .reflection(conversationID):
+                ReflectionView(viewModel: container.makeReflectionViewModel(conversationID: conversationID))
             case .streakDetail:
                 StreakDetailView(
                     insightsViewModel: container.makeInsightsViewModel()

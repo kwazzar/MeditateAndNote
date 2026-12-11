@@ -28,7 +28,7 @@ final class EventRoutingTableTests: XCTestCase {
         [
             (.noteCreated(note), ["streak", "notes", "analytics"]),
             (.noteUpdated(note), ["streak", "notes", "analytics"]),
-            (.noteDeleted(note.id), ["streak", "notes", "aiDraft", "search", "analytics"]),
+            (.noteDeleted(note.id), ["streak", "notes", "aiDraft", "search", "analytics", "reflection"]),
             (.meditationCompleted(session), ["streak", "meditation", "analytics"]),
             (.aiDraftGenerated(noteID: note.id, sessionID: UUID()), ["analytics"]),
             (.aiDraftMetric(event: .generationStarted(warmCold: true)), ["aiDraft", "analytics"]),
@@ -49,6 +49,7 @@ final class EventRoutingTableTests: XCTestCase {
         if MeditationScope.handles(event) { result.append("meditation") }
         if SearchScope.handles(event) { result.append("search") }
         if AnalyticsScope.handles(event) { result.append("analytics") }
+        if ReflectionScope.handles(event) { result.append("reflection") }
         return result
     }
 

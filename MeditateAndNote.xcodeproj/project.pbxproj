@@ -32,6 +32,10 @@
 		RF0000A12026121300000007 /* ReflectionViewModelSaveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121300000008 /* ReflectionViewModelSaveTests.swift */; };
 		RF0000A12026121300000009 /* ReflectionViewModelResumeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A1202612130000000A /* ReflectionViewModelResumeTests.swift */; };
 		RF0000A1202612130000000B /* ReflectionViewModelCrisisTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A1202612130000000C /* ReflectionViewModelCrisisTests.swift */; };
+		RF0000A12026121400000001 /* ReflectionScopeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121400000002 /* ReflectionScopeTests.swift */; };
+		RF0000A12026121400000003 /* ReflectionScope.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121400000004 /* ReflectionScope.swift */; };
+		RF0000A12026121400000005 /* FirebaseAuthTokenProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = RF0000A12026121400000006 /* FirebaseAuthTokenProvider.swift */; };
+		RF0000A12026121400000007 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = RF0000A12026121400000008 /* FirebaseAuth */; };
 		096B78E3E88B87EA5E3E59B7 /* UserDefaultsReminderSettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1C20BEA552DE5FA2D6680E4 /* UserDefaultsReminderSettingsStore.swift */; };
 		0C0F1F1900000000000000C2 /* UserDefaultsAIDraftQuotaStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F1F1900000000000000C1 /* UserDefaultsAIDraftQuotaStore.swift */; };
 		0C0F1F1900000000000000C4 /* PaywallPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0C0F1F1900000000000000C3 /* PaywallPresenter.swift */; };
@@ -365,6 +369,9 @@
 		RF0000A12026121200000006 /* UserDefaultsReflectionConsentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserDefaultsReflectionConsentStore.swift; sourceTree = "<group>"; };
 		RF0000A12026121300000002 /* ReflectionViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionViewModel.swift; sourceTree = "<group>"; };
 		RF0000A12026121300000004 /* ReflectionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionView.swift; sourceTree = "<group>"; };
+		RF0000A12026121400000002 /* ReflectionScopeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionScopeTests.swift; sourceTree = "<group>"; };
+		RF0000A12026121400000004 /* ReflectionScope.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionScope.swift; sourceTree = "<group>"; };
+		RF0000A12026121400000006 /* FirebaseAuthTokenProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirebaseAuthTokenProvider.swift; sourceTree = "<group>"; };
 		RF0000A12026121300000006 /* ReflectionViewModelStreamingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionViewModelStreamingTests.swift; sourceTree = "<group>"; };
 		RF0000A12026121300000008 /* ReflectionViewModelSaveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionViewModelSaveTests.swift; sourceTree = "<group>"; };
 		RF0000A1202612130000000A /* ReflectionViewModelResumeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReflectionViewModelResumeTests.swift; sourceTree = "<group>"; };
@@ -509,6 +516,7 @@
 				ZF0000102026102100000001 /* ZIPFoundation in Frameworks */,
 				1EA3D1F55C2E86F94D05A2AC /* FirebaseCore in Frameworks */,
 				19389A11A223E7916CDE773B /* FirebaseAnalytics in Frameworks */,
+				RF0000A12026121400000007 /* FirebaseAuth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -754,6 +762,7 @@
 				RF0000A12026121300000008 /* ReflectionViewModelSaveTests.swift */,
 				RF0000A1202612130000000A /* ReflectionViewModelResumeTests.swift */,
 				RF0000A1202612130000000C /* ReflectionViewModelCrisisTests.swift */,
+				RF0000A12026121400000002 /* ReflectionScopeTests.swift */,
 				DD0000012026082800000001 /* CoreDataManagerTests.swift */,
 				DD0000022026082800000002 /* CoreDataNoteDataSourceTests.swift */,
 				DD0000032026082800000003 /* CoreDataSessionStoreTests.swift */,
@@ -890,6 +899,7 @@
 				RF0000A12026121100000006 /* ReflectionSSEParser.swift */,
 				RF0000A12026121100000008 /* CloudReflectionService.swift */,
 				RF0000A12026121200000002 /* ReflectionSafetyGate.swift */,
+				RF0000A12026121400000006 /* FirebaseAuthTokenProvider.swift */,
 			);
 			path = Reflection;
 			sourceTree = "<group>";
@@ -941,6 +951,7 @@
 				400F08B4FFA041E4828570D8 /* SettingsScope.swift */,
 				BR0000012026102100000209 /* BookScope.swift */,
 				CF83810D9122DF24D66E3A22 /* AnalyticsScope.swift */,
+				RF0000A12026121400000004 /* ReflectionScope.swift */,
 			);
 			path = AppContainer;
 			sourceTree = "<group>";
@@ -1161,6 +1172,7 @@
 				ZF0000102026102100000002 /* ZIPFoundation */,
 				3833FAABFC35007B89DE29A2 /* FirebaseCore */,
 				6B1B44E0DFD657FF94C80C97 /* FirebaseAnalytics */,
+				RF0000A12026121400000008 /* FirebaseAuth */,
 			);
 			productName = MeditateAndNote;
 			productReference = E361876B2D68B221000E326D /* MeditateAndNote.app */;
@@ -1342,6 +1354,7 @@
 				RF0000A12026121300000007 /* ReflectionViewModelSaveTests.swift in Sources */,
 				RF0000A12026121300000009 /* ReflectionViewModelResumeTests.swift in Sources */,
 				RF0000A1202612130000000B /* ReflectionViewModelCrisisTests.swift in Sources */,
+				RF0000A12026121400000001 /* ReflectionScopeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1491,6 +1504,8 @@
 				A20DE4FF636DD481562804E9 /* AnalyticsScreen.swift in Sources */,
 				23E35D901A36840EDCB936BE /* AnalyticsScreenModifier.swift in Sources */,
 				B592643303F6FC673AE41CB0 /* FirebaseBootstrap.swift in Sources */,
+				RF0000A12026121400000003 /* ReflectionScope.swift in Sources */,
+				RF0000A12026121400000005 /* FirebaseAuthTokenProvider.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1895,6 +1910,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2A14E64BB1F69F75BF4933E0 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAnalytics;
+		};
+		RF0000A12026121400000008 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2A14E64BB1F69F75BF4933E0 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
 		};
 		AA0000102026091000000002 /* MeditateAndNoteCore */ = {
 			isa = XCSwiftPackageProductDependency;
