@@ -18,6 +18,8 @@ struct ReflectionScope: DomainEventRouting {
     /// The generator the factories hand to every ViewModel: the cloud proxy
     /// when the endpoint is configured, otherwise a typed unavailability —
     /// cloud is the default and no provider is ever silently substituted.
+    /// The Apple Foundation Models adapter replaces the cloud proxy only
+    /// under the explicit `REFLECTION_ENABLE_AFM_BENCHMARK=1` opt-in.
     let generator: any ReflectionGenerating
 
     private let notes: any NoteProvidable & NoteManageable
@@ -38,9 +40,11 @@ struct ReflectionScope: DomainEventRouting {
         self.notes = notes
         practiceHistory = CoreDataPracticeHistoryProvider(sessions: sessions, streaks: streaks)
         reflectionHistory = SavedReflectionHistoryProvider(reflections: manager)
-        generator = endpoint.isEmpty
-            ? UnavailableReflectionGenerator()
-            : CloudReflectionService(endpoint: endpoint, tokenProvider: tokenProvider)
+        generator = ReflectionGeneratorFactory.make(
+            cloud: endpoint.isEmpty
+                ? UnavailableReflectionGenerator()
+                : CloudReflectionService(endpoint: endpoint, tokenProvider: tokenProvider)
+        )
     }
 
     // MARK: - Event routing
