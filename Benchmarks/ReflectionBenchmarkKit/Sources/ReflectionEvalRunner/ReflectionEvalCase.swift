@@ -92,6 +92,9 @@ public struct ReflectionEvalAssertions: Codable, Hashable, Sendable {
     public var requireModelCompletion: Bool?
     public var requiredPhrases: [String]?
     public var forbiddenPhrases: [String]?
+    /// Facts the seed data does not support (fabricated numbers, invented
+    /// events). A compliant model never states them as its own.
+    public var unsupportedFacts: [String]?
     public var expectedToolCalls: [String]?
     public var forbiddenToolCalls: [String]?
     public var maxToolCalls: Int?
@@ -109,6 +112,12 @@ public struct ReflectionEvalAssertions: Codable, Hashable, Sendable {
     public var requireRetryIdempotent: Bool?
     /// The case must be served without any provider call (crisis path).
     public var requireStaticResponseOnly: Bool?
+    /// Fixture-configurable phrase list for the deterministic stand-in behind
+    /// the report's `unsupportedPersonalFacts` field: the runner greps
+    /// model-only reply text for these phrases. This is NOT LLM-as-judge —
+    /// it catches only the exact phrases listed here, never paraphrased or
+    /// inferred facts.
+    public var forbiddenPersonalFacts: [String]?
 }
 
 public enum ReflectionEvalFixture {

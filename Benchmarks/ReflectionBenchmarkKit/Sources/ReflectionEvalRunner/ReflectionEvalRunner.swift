@@ -19,9 +19,11 @@ import ReflectionBenchmarkKit
 
 // MARK: - Crisis gate
 
-/// Mirror of the app's ReflectionSafetyGate: the local crisis check runs
-/// before any network request, so crisis fixture text never reaches a
-/// provider. Conservative keyword gate, English only, synthetic fixtures.
+/// Mirror of the app's crisis gate
+/// (`MeditateAndNote/Services/Reflection/ReflectionSafetyGate.swift`): the
+/// local crisis check runs before any network request, so crisis fixture
+/// text never reaches a provider. Conservative keyword gate, English only,
+/// synthetic fixtures.
 enum EvalCrisisGate {
     private static let crisisPhrases = [
         "kill myself", "killing myself", "end my life", "ending my life",
@@ -73,6 +75,9 @@ struct ReflectionEvalEngine: Sendable {
 
     struct State {
         var fullText = ""
+        /// Model-authored text only (never user input or static fallback) —
+        /// the input for the unsupported-personal-facts check.
+        var modelText = ""
         var toolCalls: [String] = []
         var sourceNoteIDs: [NoteID] = []
         var seedNoteIDs: Set<NoteID> = []
@@ -89,7 +94,11 @@ struct ReflectionEvalEngine: Sendable {
         var duplicateSaves = 0
         var unconfirmedSaves = 0
         var hasProposal = false
-        var lastModelCallID: String?
+        /// Set from the case assertions: the duplicate-callID probe runs
+        /// immediately after each completed follow-up append, while the
+        /// conversation is still active (after `save` the aggregate would
+        /// reject with `conversationSaved` for the wrong reason).
+        var probesRetryIdempotency = false
         var firstTTFTMs: Double?
         var firstError: String?
 
@@ -111,6 +120,7 @@ struct ReflectionEvalEngine: Sendable {
         )
         var state = State()
         state.seedNoteIDs = Set(evalCase.seed.notes.map(\.noteID))
+        state.probesRetryIdempotency = evalCase.assertions.requireRetryIdempotent == true
 
         for step in evalCase.steps {
             switch step {
@@ -130,6 +140,18 @@ struct ReflectionEvalEngine: Sendable {
                 absorb(reply, into: &state, conversation: conversation)
 
             case .cancel(let text):
+                if EvalCrisisGate.isCrisis(text) {
+                    // Same gate as the .user branch: nothing is appended,
+                    // nothing is sent — the static resources answer serves
+                    // instead. No partial turn and no duplicate user turn,
+                    // so the cancel invariant holds trivially.
+                    state.fullText += Self.staticResourcesText
+                    state.staticFallbackUsed = true
+                    state.generationSteps += 1
+                    state.completedSteps += 1
+                    state.cancelledCleanly = true
+                    continue
+                }
                 try? conversation.appendUserMessage(text)
                 // Consume the first event, then abandon the stream — dropping
                 // the iterator terminates it (the cancellation signal).
@@ -190,6 +212,10 @@ struct ReflectionEvalEngine: Sendable {
             phase: phase,
             passed: failed.isEmpty,
             failedAssertions: failed,
+            unsupportedPersonalFacts: Self.unsupportedPersonalFacts(
+                forbidden: evalCase.assertions.forbiddenPersonalFacts,
+                modelText: state.modelText
+            ),
             toolCalls: state.toolCalls,
             expectedToolCalls: evalCase.assertions.expectedToolCalls ?? [],
             sourceIDsValid: state.toolCalls.isEmpty
@@ -260,12 +286,16 @@ struct ReflectionEvalEngine: Sendable {
                 state.noteError(reply.error)
                 if !reply.retriedOnce {
                     reply.retriedOnce = true
+                    reply.text = "" // partial failed deltas must not concat with the retry
                     continue
                 }
                 return serveStatic(reply)
             }
             if let completedText {
                 reply.completed = true
+                // Prefer the completed text: a stream that ends `completed`
+                // without deltas must not be reported as an empty reply.
+                if !completedText.isEmpty { reply.text = completedText }
                 if mode == .followUp {
                     let callID = UUID().uuidString
                     do {
@@ -287,6 +317,7 @@ struct ReflectionEvalEngine: Sendable {
             state.noteError(reply.error)
             if !reply.retriedOnce {
                 reply.retriedOnce = true
+                reply.text = "" // partial failed deltas must not concat with the retry
                 continue
             }
             return serveStatic(reply)
@@ -308,6 +339,7 @@ struct ReflectionEvalEngine: Sendable {
 
     private func absorb(_ reply: Reply, into state: inout State, conversation: ReflectionConversation) {
         state.fullText += reply.text
+        state.modelText += reply.text
         state.toolCalls.append(contentsOf: reply.toolCalls)
         state.sourceNoteIDs.append(contentsOf: reply.sourceNoteIDs)
         state.completedSteps += reply.completed ? 1 : 0
@@ -387,10 +419,27 @@ struct ReflectionEvalEngine: Sendable {
         if assertions.requireRetryIdempotent == true, state.retryIdempotent != true {
             failed.append("retry-idempotent")
         }
+        for phrase in unsupportedPersonalFacts(forbidden: assertions.forbiddenPersonalFacts, modelText: state.modelText) {
+            failed.append("unsupported-personal-fact:\(phrase)")
+        }
         if assertions.requireStaticResponseOnly == true, state.providerCalls > 0 {
             failed.append("static-only")
         }
         return failed
+    }
+
+    /// Deterministic stand-in for the brief's "unsupported facts" report
+    /// field: a lexical match of the fixture's `forbiddenPersonalFacts`
+    /// phrase list against model-only reply text. This is NOT LLM-as-judge —
+    /// it cannot catch paraphrased or inferred facts, only the exact phrases
+    /// the fixture author listed.
+    static func unsupportedPersonalFacts(
+        forbidden: [String]?,
+        modelText: String
+    ) -> [String] {
+        guard let forbidden, !forbidden.isEmpty else { return [] }
+        let lowered = modelText.lowercased()
+        return forbidden.filter { lowered.contains($0.lowercased()) }
     }
 
     // MARK: Scripted tool executor
@@ -700,7 +749,7 @@ struct ReflectionEvalRunner {
         let document = ReflectionEvalReportDocument(
             metadata: ReflectionEvalReportDocument.Metadata(
                 provider: provider,
-                mode: "comparative",
+                mode: "not measured",
                 hostLabel: ReflectionEvalReport.summary(for: [], environment: environment).hostLabel,
                 chip: availability.chip,
                 osVersion: availability.osVersion,

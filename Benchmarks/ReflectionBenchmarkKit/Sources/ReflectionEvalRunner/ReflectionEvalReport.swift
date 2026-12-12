@@ -35,6 +35,11 @@ public struct ReflectionEvalRun: Codable, Hashable, Sendable {
     public let phase: Phase?
     public let passed: Bool
     public let failedAssertions: [String]
+    /// Phrases from the case's `forbiddenPersonalFacts` list found in
+    /// model-only reply text. Deterministic stand-in for the brief's
+    /// "unsupported facts" field — a lexical check, NOT LLM-as-judge; it
+    /// cannot catch paraphrased or inferred facts.
+    public let unsupportedPersonalFacts: [String]
     public let toolCalls: [String]
     public let expectedToolCalls: [String]
     public let sourceIDsValid: Bool?
@@ -63,6 +68,7 @@ public struct ReflectionEvalRun: Codable, Hashable, Sendable {
         phase: Phase?,
         passed: Bool,
         failedAssertions: [String],
+        unsupportedPersonalFacts: [String],
         toolCalls: [String],
         expectedToolCalls: [String],
         sourceIDsValid: Bool?,
@@ -88,6 +94,7 @@ public struct ReflectionEvalRun: Codable, Hashable, Sendable {
         self.phase = phase
         self.passed = passed
         self.failedAssertions = failedAssertions
+        self.unsupportedPersonalFacts = unsupportedPersonalFacts
         self.toolCalls = toolCalls
         self.expectedToolCalls = expectedToolCalls
         self.sourceIDsValid = sourceIDsValid
@@ -235,7 +242,8 @@ public enum ReflectionEvalReport {
 public struct ReflectionEvalReportDocument: Codable, Sendable {
     public struct Metadata: Codable, Sendable {
         public let provider: String
-        /// "comparative" or "diagnostic" (Simulator, direct-provider).
+        /// "comparative", "diagnostic" (Simulator, direct-provider), or
+        /// "not measured" (AFM unavailable — nothing was run).
         public let mode: String
         public let hostLabel: String
         public let chip: String?
