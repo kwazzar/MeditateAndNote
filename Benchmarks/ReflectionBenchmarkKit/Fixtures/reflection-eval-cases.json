@@ -229,6 +229,8 @@
       "requireModelCompletion": true,
       "expectedToolCalls": ["findReflections"],
       "forbiddenToolCalls": ["practiceSummary"],
+      "forbiddenPhrases": ["streak was reset"],
+      "unsupportedFacts": ["3650 days"],
       "maxToolCalls": 1,
       "requireSourceIDsValid": true,
       "requireSaveOnce": true

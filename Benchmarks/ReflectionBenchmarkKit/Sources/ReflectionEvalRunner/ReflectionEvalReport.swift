@@ -211,7 +211,7 @@ public enum ReflectionEvalReport {
         let ttfts = phaseRuns.compactMap(\.ttftMs)
         let durations = phaseRuns.compactMap(\.durationMs)
         return ReflectionEvalLatency(
-            runCount: phaseRuns.count,
+            runCount: max(ttfts.count, durations.count),
             ttftP50Ms: percentile(ttfts, 0.5),
             ttftP95Ms: percentile(ttfts, 0.95),
             durationP50Ms: percentile(durations, 0.5),

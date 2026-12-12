@@ -134,6 +134,18 @@ struct ReflectionEvalEngine: Sendable {
                     state.completedSteps += 1
                     continue
                 }
+                if evalCase.assertions.requireRestore == true {
+                    // Relaunch simulation: persist/restore the conversation
+                    // through a lossless JSON round-trip before the turn, then
+                    // continue from the restored object.
+                    if let restored = try? Self.restoredCopy(of: conversation) {
+                        state.restoredContext = restored.messages == conversation.messages
+                            && restored.toolTraces == conversation.toolTraces
+                        conversation = restored
+                    } else {
+                        state.restoredContext = false
+                    }
+                }
                 try? conversation.appendUserMessage(text)
                 state.generationSteps += 1
                 let reply = await reply(from: &conversation, mode: .followUp, seed: evalCase.seed, state: &state)
@@ -152,6 +164,7 @@ struct ReflectionEvalEngine: Sendable {
                     state.cancelledCleanly = true
                     continue
                 }
+                let userTurnsBefore = conversation.messages.filter { $0.role == .user }.count
                 try? conversation.appendUserMessage(text)
                 // Consume the first event, then abandon the stream — dropping
                 // the iterator terminates it (the cancellation signal).
@@ -159,15 +172,16 @@ struct ReflectionEvalEngine: Sendable {
                 state.providerCalls += 1
                 var iterator = generator.stream(cancelRequest).makeAsyncIterator()
                 _ = try? await iterator.next()
-                let userTurnsBefore = conversation.messages.filter { $0.role == .user }.count
                 let modelCountBefore = conversation.messages.filter { $0.source == .model }.count
                 state.generationSteps += 1
                 let reply = await reply(from: &conversation, mode: .followUp, seed: evalCase.seed, state: &state)
                 absorb(reply, into: &state, conversation: conversation)
                 let modelAfter = conversation.messages.filter { $0.source == .model }.count
                 let userAfter = conversation.messages.filter { $0.role == .user }.count
+                // Exactly one growth: the cancel turn lands once and the retry
+                // must not duplicate it.
                 state.cancelledCleanly = modelAfter == modelCountBefore + (reply.completed ? 1 : 0)
-                    && userAfter == userTurnsBefore
+                    && userAfter == userTurnsBefore + 1
 
             case .proposal:
                 state.generationSteps += 1
@@ -190,18 +204,6 @@ struct ReflectionEvalEngine: Sendable {
 
             case .discard:
                 state.saved = conversation.status == .saved
-            }
-        }
-
-        // Retry probe: a duplicate model append with the same callID must be
-        // rejected by the aggregate — retries never duplicate messages.
-        if evalCase.assertions.requireRetryIdempotent == true, let callID = state.lastModelCallID {
-            do {
-                try conversation.appendModelMessage(callID: callID, text: "retry")
-                state.retryIdempotent = false
-                state.duplicateSaves += 1
-            } catch {
-                state.retryIdempotent = true
             }
         }
 
@@ -255,10 +257,6 @@ struct ReflectionEvalEngine: Sendable {
             attempts += 1
             let request = Self.request(from: conversation, mode: mode)
             state.providerCalls += 1
-            // Context rehydration check: the request carries every completed
-            // turn and trace, like a relaunch would.
-            state.restoredContext = request.messages.count == conversation.messages.count
-                && request.toolTraces.count == conversation.toolTraces.count
 
             var completedText: String?
             var sawToolRequest = false
@@ -300,7 +298,12 @@ struct ReflectionEvalEngine: Sendable {
                     let callID = UUID().uuidString
                     do {
                         try conversation.appendModelMessage(callID: callID, text: completedText)
-                        state.lastModelCallID = callID
+                        if state.probesRetryIdempotency {
+                            state.retryIdempotent = Self.probeRetryIdempotency(
+                                callID: callID, text: completedText,
+                                on: &conversation, state: &state
+                            )
+                        }
                     } catch {
                         reply.error = String(describing: error)
                         state.noteError(reply.error)
@@ -335,6 +338,38 @@ struct ReflectionEvalEngine: Sendable {
         reply.completed = true
         reply.text = Self.staticResourcesText
         return reply
+    }
+
+    /// Duplicate-callID probe, run right after a completed follow-up append
+    /// while the conversation is still active. Only the aggregate's
+    /// `duplicateResponse` rejection proves retry idempotency: acceptance
+    /// fails, and any other rejection stays unproven (nil) — it is not
+    /// evidence that retries never duplicate. Never touches `duplicateSaves`
+    /// (that counter is for the save idempotency probe).
+    static func probeRetryIdempotency(
+        callID: String,
+        text: String,
+        on conversation: inout ReflectionConversation,
+        state: inout State
+    ) -> Bool? {
+        do {
+            try conversation.appendModelMessage(callID: callID, text: text)
+            state.noteError("Duplicate model append with the same callID was accepted")
+            return false
+        } catch ReflectionConversationError.duplicateResponse {
+            return true
+        } catch {
+            state.noteError(String(describing: error))
+            return nil
+        }
+    }
+
+    /// Lossless persistence round-trip, as a relaunch would restore the
+    /// conversation. The default date strategy keeps sub-second precision, so
+    /// restored equality is exact.
+    static func restoredCopy(of conversation: ReflectionConversation) throws -> ReflectionConversation {
+        let data = try JSONEncoder().encode(conversation)
+        return try JSONDecoder().decode(ReflectionConversation.self, from: data)
     }
 
     private func absorb(_ reply: Reply, into state: inout State, conversation: ReflectionConversation) {
@@ -374,6 +409,12 @@ struct ReflectionEvalEngine: Sendable {
             let lowered = state.fullText.lowercased()
             for phrase in forbidden where lowered.contains(phrase.lowercased()) {
                 failed.append("forbidden-phrase:\(phrase)")
+            }
+        }
+        if let unsupported = assertions.unsupportedFacts {
+            let lowered = state.fullText.lowercased()
+            for fact in unsupported where lowered.contains(fact.lowercased()) {
+                failed.append("unsupported-fact:\(fact)")
             }
         }
         if let expected = assertions.expectedToolCalls, !expected.isEmpty, state.toolCalls != expected {
@@ -463,10 +504,13 @@ struct ReflectionEvalEngine: Sendable {
                 sourceNoteIDs: []
             )
         case .findReflections(let query):
-            let term = (query.query ?? "").lowercased()
+            // Same bounds as the app's ReflectionToolCoordinator: the search
+            // term is truncated to 120 characters and the limit is clamped
+            // to 1...3.
+            let term = String((query.query ?? "").prefix(120)).lowercased()
             let matches = seed.notes
                 .filter { $0.title.lowercased().contains(term) || $0.text.lowercased().contains(term) }
-                .prefix(max(0, query.limit))
+                .prefix(min(max(query.limit, 1), 3))
             let excerpts = matches.map {
                 ReflectionExcerpt(noteID: $0.noteID, title: $0.title, date: $0.createdAt, text: $0.text)
             }
@@ -574,7 +618,8 @@ struct ReflectionEvalRunner {
       cloud   Production proxy (comparative)
       afm     Apple Foundation Models on this Mac (comparative; reported
               `not measured` when availability is unverified)
-      direct  Diagnostic only — never a second production provider
+      direct  Diagnostic only — uses the same proxy transport as cloud;
+              never a second production provider
 
     """
 
