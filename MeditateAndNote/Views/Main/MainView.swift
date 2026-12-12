@@ -30,8 +30,6 @@ struct MainView: View {
                     .padding(.horizontal, 16)
                     .padding(.top, isLandscape ? 20 : 8)
 
-                // Re-runs on every push/pop, so the row follows a finished
-                // reflection when the screen is dismissed.
                 if let reflection = unfinishedReflection {
                     reflectionResumeRow(reflection)
                         .padding(.top, 12)
@@ -43,10 +41,22 @@ struct MainView: View {
             meditateButton
                 .scaleEffect(isLandscape ? 0.7 : 1)
         }
-        .task(id: router.navigationStackPath) {
+        // Re-fetches on this tab's push/pop and on the shared detail flag any
+        // other tab flips, so a reflection started or finished on another tab
+        // is followed without navigating Home itself.
+        .task(id: ReflectionRefreshID(
+            path: router.navigationStackPath,
+            anyTabDetailPresented: router.parent?.isDetailPresented ?? false
+        )) {
             unfinishedReflection = await viewModel.unfinishedReflection()
         }
     }
+}
+
+/// Identity for the resume-row refresh (see the `.task(id:)` above).
+private struct ReflectionRefreshID: Equatable, Sendable {
+    let path: [PushDestination]
+    let anyTabDetailPresented: Bool
 }
 
 // MARK: - Extension

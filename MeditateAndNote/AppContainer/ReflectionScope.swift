@@ -24,6 +24,8 @@ struct ReflectionScope: DomainEventRouting {
     private let practiceHistory: any PracticeHistoryProvidable
     private let reflectionHistory: any SavedReflectionHistoryProvidable
 
+    private let logger = Logger(subsystem: Config.bundleID, category: "ReflectionScope")
+
     init(
         notes: any NoteProvidable & NoteManageable,
         store: any ReflectionConversationStore = CoreDataReflectionConversationStore(),
@@ -55,7 +57,13 @@ struct ReflectionScope: DomainEventRouting {
     func handle(_ event: DomainEvent) async {
         switch event {
         case .noteDeleted(let noteID):
-            try? await manager.deleteConversations(forNoteIDs: [noteID])
+            // Best-effort: a failed cleanup must not break the event loop.
+            // `ReflectionOperationError` carries no IDs or content.
+            do {
+                try await manager.deleteConversations(forNoteIDs: [noteID])
+            } catch {
+                logger.error("Reflection cleanup after note deletion failed: \(String(describing: error))")
+            }
         default:
             break
         }
@@ -113,15 +121,16 @@ struct ReflectionScope: DomainEventRouting {
 /// fetch is negligible.
 private struct ResumedReflectionTools: ReflectionToolExecuting {
     let conversationID: UUID
-    let manager: ReflectionManager
+    let manager: any ReflectionProvidable
     let practiceHistory: any PracticeHistoryProvidable
     let reflectionHistory: any SavedReflectionHistoryProvidable
 
     func execute(_ request: ReflectionToolRequest) async throws -> ReflectionToolResult {
         // `try?` flattens the optional: nil covers both "not found" and a
-        // failed fetch, and then nothing is excluded from the summary.
+        // failed fetch — a fresh, non-existent session then excludes nothing
+        // from the summary.
         let fetched = try? await manager.conversation(id: conversationID)
-        let sessionID = fetched?.meditationSessionID ?? SessionID(rawValue: conversationID)
+        let sessionID = fetched?.meditationSessionID ?? SessionID()
         return try await ReflectionToolCoordinator(
             practiceHistory: practiceHistory,
             reflectionHistory: reflectionHistory,

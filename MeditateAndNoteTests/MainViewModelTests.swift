@@ -110,6 +110,82 @@ final class MainViewModelTests: XCTestCase {
         XCTAssertEqual(unfinished?.id, newer.id, "exactly the single unfinished conversation is shown")
         XCTAssertNotEqual(unfinished?.id, saved.id, "a saved conversation is not unfinished")
     }
+
+    // MARK: - Cross-tab resume row
+
+    private func makeReflections(
+        store: InMemoryReflectionConversationStore
+    ) -> (vm: MainViewModel, manager: ReflectionManager) {
+        let manager = ReflectionManager(
+            store: store,
+            notes: NoteManager(local: InMemoryNoteDataSource(), eventBus: DomainEventBus())
+        )
+        let vm = MainViewModel(
+            meditationService: makeService([testMeditation()]),
+            selectionStore: makeStore(lastSelected: nil),
+            reflections: manager
+        )
+        return (vm, manager)
+    }
+
+    private func snapshot(_ title: String) -> ReflectionMeditationSnapshot {
+        ReflectionMeditationSnapshot(
+            meditationID: "body-scan",
+            title: title,
+            category: "Mindfulness",
+            completedAt: .now,
+            durationSeconds: 600
+        )
+    }
+
+    /// Home fetched before the Meditations tab created the conversation; the
+    /// next fetch — re-run when any tab's navigation/detail state changes —
+    /// must surface it.
+    func testUnfinishedReflectionStartedOnAnotherTabAppearsOnHomeAfterRefresh() async throws {
+        let store = InMemoryReflectionConversationStore()
+        let (vm, manager) = makeReflections(store: store)
+
+        let before = await vm.unfinishedReflection()
+        XCTAssertNil(before, "no row before another tab starts a reflection")
+
+        _ = try await manager.start(snapshot: snapshot("Cross-tab"), sessionID: SessionID())
+
+        let after = await vm.unfinishedReflection()
+        XCTAssertNotNil(after, "the row follows a reflection started on another tab")
+    }
+
+    /// A conversation consumed (saved) or deleted on another tab disappears on
+    /// the next fetch, and repeated fetches keep returning nil instead of
+    /// leaving a stale row that retries forever.
+    func testConsumedOrDeletedUnfinishedReflectionDisappearsFromHomeWithoutRetry() async throws {
+        let saved = ReflectionConversation(
+            meditationSessionID: SessionID(),
+            meditationSnapshot: snapshot("Saved")
+        )
+        var discarded = ReflectionConversation(
+            meditationSessionID: SessionID(),
+            meditationSnapshot: snapshot("Discarded")
+        )
+        try discarded.appendUserMessage("Still thinking")  // most recently touched
+        let store = InMemoryReflectionConversationStore(seedConversations: [saved, discarded])
+        let (vm, manager) = makeReflections(store: store)
+
+        let row = await vm.unfinishedReflection()
+        XCTAssertEqual(row?.id, discarded.id, "the single unfinished conversation is shown")
+
+        // Consumed on the other tab: saved into a note.
+        _ = try await manager.markSaved(conversationID: saved.id, noteID: NoteID())
+        let afterSave = await vm.unfinishedReflection()
+        XCTAssertEqual(afterSave?.id, discarded.id, "a saved conversation is no longer unfinished")
+
+        // Deleted on the other tab: discarded.
+        try await manager.discard(conversationID: discarded.id)
+        let afterDiscard = await vm.unfinishedReflection()
+        XCTAssertNil(afterDiscard, "a deleted conversation drops the row")
+
+        let again = await vm.unfinishedReflection()
+        XCTAssertNil(again, "no permanently failing retry")
+    }
 }
 
 // MARK: - Test double
