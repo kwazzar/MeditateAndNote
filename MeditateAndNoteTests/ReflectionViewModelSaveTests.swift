@@ -98,6 +98,46 @@ final class ReflectionViewModelSaveTests: XCTestCase {
         XCTAssertEqual(harness.noteCreatedCounter.value, 1, "one noteCreated event total")
     }
 
+    func testConcurrentDoubleSaveCreatesOneNoteAndOneNoteCreatedEvent() async throws {
+        let harness = try await makeProposalHarness()
+
+        async let first: Void = harness.vm.saveProposal()
+        async let second: Void = harness.vm.saveProposal()
+        try await first
+        try await second
+
+        let notes = await harness.notes.currentNotes
+        XCTAssertEqual(notes.count, 1, "still exactly one note")
+        XCTAssertEqual(harness.noteCreatedCounter.value, 1, "one noteCreated event total")
+        let saved = try await harness.reflections.conversation(id: harness.conversationID)
+        XCTAssertEqual(saved?.status, .saved)
+    }
+
+    func testSaveWhenDeterministicNoteAlreadyExistsOnlyMarksSaved() async throws {
+        let harness = try await makeProposalHarness()
+
+        // Simulated crash between note add and markSaved: the deterministic
+        // note is already in the underlying store (seeded via `update`, so
+        // no `.noteCreated` is counted for the seed), conversation active.
+        let existing = Note(
+            id: NoteID(rawValue: harness.conversationID),
+            title: NoteTitle("Reflection · Body Scan"),
+            content: NoteContent(harness.proposalBody),
+            date: .now
+        )
+        try await harness.notes.update(existing)
+        XCTAssertEqual(harness.noteCreatedCounter.value, 0)
+
+        try await harness.vm.saveProposal()
+
+        let notes = await harness.notes.currentNotes
+        XCTAssertEqual(notes.count, 1, "no duplicate note")
+        XCTAssertEqual(harness.noteCreatedCounter.value, 0, "no additional `.noteCreated` on retry")
+        let saved = try await harness.reflections.conversation(id: harness.conversationID)
+        XCTAssertEqual(saved?.status, .saved, "conversation still marked saved")
+        XCTAssertEqual(saved?.savedNoteID, existing.id)
+    }
+
     func testProposalWithoutApprovalCreatesNoNote() async throws {
         let harness = try await makeProposalHarness()
 

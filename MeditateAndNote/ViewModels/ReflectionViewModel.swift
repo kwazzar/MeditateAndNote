@@ -30,6 +30,8 @@ final class ReflectionViewModel {
     private(set) var phase: Phase = .loading
     var draftText = ""
     private(set) var isGenerating = false
+    /// Single-flight guard for `saveProposal()`; also drives disabling Save.
+    private(set) var isSaving = false
     /// Streamed assistant text while generating; it never enters the
     /// transcript — only the completed response does.
     private(set) var streamingText = ""
@@ -47,7 +49,7 @@ final class ReflectionViewModel {
     private let reflections: any ReflectionProvidable & ReflectionManageable
     private let generator: any ReflectionGenerating
     private let tools: any ReflectionToolExecuting
-    private let noteWriter: any NoteManageable
+    private let noteWriter: any NoteProvidable & NoteManageable
     private let safetyGate: ReflectionSafetyGate
     private let consent: any ReflectionConsentStore
 
@@ -73,7 +75,7 @@ final class ReflectionViewModel {
         reflections: ReflectionProvidable & ReflectionManageable,
         generator: any ReflectionGenerating,
         tools: any ReflectionToolExecuting,
-        noteWriter: any NoteManageable,
+        noteWriter: any NoteProvidable & NoteManageable,
         safetyGate: ReflectionSafetyGate,
         consent: any ReflectionConsentStore
     ) {
@@ -303,6 +305,12 @@ final class ReflectionViewModel {
     /// Creates one Note keyed by the conversation ID (idempotent upsert on
     /// retry), then marks the conversation saved. A second save is a no-op.
     func saveProposal() async throws {
+        // Synchronous single-flight: set before the first await, so a
+        // concurrent double-tap (or a second call before this suspends)
+        // returns immediately instead of racing to a second note/event.
+        guard !isSaving else { return }
+        isSaving = true
+        defer { isSaving = false }
         guard case .conversation(let current) = phase, current.status == .active,
               current.proposal != nil else { return }
         let note = Note(
@@ -311,7 +319,12 @@ final class ReflectionViewModel {
             content: NoteContent(proposalBody),
             date: .now
         )
-        try await noteWriter.add(note)
+        // Crash/retry between note add and markSaved: the deterministic
+        // note already exists in the store — do not add (or publish a
+        // second `.noteCreated`) again; only link it to the conversation.
+        if try await noteWriter.note(with: note.id) == nil {
+            try await noteWriter.add(note)
+        }
         adopt(try await reflections.markSaved(conversationID: current.id, noteID: note.id))
     }
 
@@ -338,52 +351,74 @@ final class ReflectionViewModel {
         await task.value
     }
 
-    private func consume(_ request: ReflectionGenerationRequest) async {
+    private func consume(_ initialRequest: ReflectionGenerationRequest) async {
         var toolRequestsSeen = 0
-        var completed: ReflectionResponse?
+        var request = initialRequest
         do {
-            for try await event in generator.stream(request) {
-                switch event {
-                case .textDelta(let delta):
-                    streamingText += delta
-                case .toolRequest(let toolRequest):
-                    toolRequestsSeen += 1
-                    guard toolRequestsSeen <= Self.maxToolRequestsPerResponse else {
-                        throw ReflectionGenerationError.protocolInvalid("Unexpected third tool request in one response")
+            // One logical model response may span several generator streams:
+            // the cloud service ends its stream right after a tool request,
+            // so a stream that handled tool requests but never completed is
+            // continued with a rebuilt request carrying the recorded traces.
+            while true {
+                var completed: ReflectionResponse?
+                var handledInStream = 0
+                for try await event in generator.stream(request) {
+                    switch event {
+                    case .textDelta(let delta):
+                        streamingText += delta
+                    case .toolRequest(let toolRequest):
+                        toolRequestsSeen += 1
+                        guard toolRequestsSeen <= Self.maxToolRequestsPerResponse else {
+                            throw ReflectionGenerationError.protocolInvalid("Unexpected third tool request in one response")
+                        }
+                        let result = try await tools.execute(toolRequest)
+                        let trace = ReflectionToolTrace(
+                            callID: toolRequest.callID,
+                            tool: toolRequest.tool,
+                            arguments: toolRequest.arguments,
+                            result: result,
+                            sourceNoteIDs: Self.sourceNoteIDs(in: result)
+                        )
+                        adopt(try await reflections.recordToolTrace(
+                            conversationID: request.conversationID,
+                            trace: trace
+                        ))
+                        handledInStream += 1
+                    case .completed(let response):
+                        completed = response
                     }
-                    let result = try await tools.execute(toolRequest)
-                    let trace = ReflectionToolTrace(
-                        callID: toolRequest.callID,
-                        tool: toolRequest.tool,
-                        arguments: toolRequest.arguments,
-                        result: result,
-                        sourceNoteIDs: Self.sourceNoteIDs(in: result)
-                    )
-                    adopt(try await reflections.recordToolTrace(
-                        conversationID: request.conversationID,
-                        trace: trace
-                    ))
-                case .completed(let response):
-                    completed = response
                 }
-            }
-            guard !Task.isCancelled else { return }
-            guard let completed else {
-                phase = .failure(.protocolInvalid("Stream ended without a completed response"))
-                return
-            }
-            // Only completed output is persisted.
-            if request.mode == .proposal {
-                adopt(try await reflections.setProposal(
-                    conversationID: request.conversationID,
-                    body: completed.text
-                ))
-            } else {
-                adopt(try await reflections.appendModelMessage(
-                    conversationID: request.conversationID,
-                    callID: completed.callID,
-                    text: completed.text
-                ))
+                guard !Task.isCancelled else { return }
+                if let completed {
+                    // Only completed output is persisted.
+                    if request.mode == .proposal {
+                        adopt(try await reflections.setProposal(
+                            conversationID: request.conversationID,
+                            body: completed.text
+                        ))
+                    } else {
+                        adopt(try await reflections.appendModelMessage(
+                            conversationID: request.conversationID,
+                            callID: completed.callID,
+                            text: completed.text
+                        ))
+                    }
+                    return
+                }
+                guard handledInStream > 0, let updated = conversation else {
+                    phase = .failure(.protocolInvalid("Stream ended without a completed response"))
+                    return
+                }
+                // Rebuild from the adopted conversation: same ID, snapshot
+                // and mode; updated messages, tool traces, follow-up count.
+                request = ReflectionGenerationRequest(
+                    conversationID: updated.id,
+                    snapshot: updated.meditationSnapshot,
+                    mode: request.mode,
+                    messages: updated.messages,
+                    toolTraces: updated.toolTraces,
+                    modelFollowUpCount: updated.messages.lazy.filter { $0.source == .model }.count
+                )
             }
         } catch is CancellationError {
             // Cancelled mid-stream: no partial assistant output is persisted.

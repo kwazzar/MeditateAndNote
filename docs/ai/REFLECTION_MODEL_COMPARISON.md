@@ -37,6 +37,12 @@ Failure assertion counts across the 72 runs:
 
 Interpretation: on this host the on-device adapter frequently requested tools outside the scenario expectations and/or exceeded the per-case tool caps. This is a quality/tool-discipline failure of the measured AFM path, not a latency-only tradeoff. Do not present these timings as iPhone performance.
 
+### Validity threats (tool accuracy is not apples-to-apples)
+
+The AFM native tools return an acknowledgment rather than executing app-side tools within the AFM session; the cloud path executes tools app-side and continues the response with the recorded results. The AFM instructions/prompt context also differ from the cloud path's. Therefore the tool-accuracy **0.00** above measures the implemented AFM adapter/harness, not a pure model-only apples-to-apples tool-use comparison.
+
+Provider data-retention/`store=false` terms were not captured in this evaluation and must be verified before any public deploy.
+
 ## Cloud results
 
 Not measured in this environment because the required secrets were absent (`REFLECTION_ENDPOINT`, `FIREBASE_ID_TOKEN`). Consequently this document makes **no** cloud quality, latency, token-cost, or price claim.

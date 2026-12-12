@@ -271,9 +271,23 @@ actor RecordingReflections: ReflectionProvidable, ReflectionManageable {
     }
 }
 
-actor RecordingNoteWriter: NoteManageable {
+actor RecordingNoteWriter: NoteProvidable, NoteManageable {
     private(set) var added: [Note] = []
     private(set) var callCount = 0
+    /// Notes the writer reports as already existing (crash-between saves).
+    private var existing: [Note] = []
+
+    func seedExisting(_ note: Note) { existing.append(note) }
+
+    var currentNotes: [Note] { existing + added }
+
+    func note(with id: NoteID) async throws -> Note? {
+        existing.first { $0.id == id } ?? added.first { $0.id == id }
+    }
+
+    func notes(matching query: SearchQuery) async -> [Note] { currentNotes }
+
+    func refresh() async {}
 
     func add(_ note: Note) async throws {
         callCount += 1
@@ -323,7 +337,7 @@ struct ReflectionHarnessFactory {
         tools: StubReflectionTools = StubReflectionTools(),
         consent: StubConsentStore = StubConsentStore(acknowledged: true),
         reflections: (any ReflectionProvidable & ReflectionManageable)? = nil,
-        noteWriter: any NoteManageable = RecordingNoteWriter(),
+        noteWriter: any NoteProvidable & NoteManageable = RecordingNoteWriter(),
         seedConversations: [ReflectionConversation] = []
     ) async -> (vm: ReflectionViewModel, manager: ReflectionManager, store: InMemoryReflectionConversationStore, notes: NoteManager) {
         let store = InMemoryReflectionConversationStore(seedConversations: seedConversations)
@@ -551,6 +565,51 @@ final class ReflectionViewModelStreamingTests: XCTestCase {
 
         let stored = try await store.fetch(id: conversation.id)
         XCTAssertEqual(stored?.toolTraces.count, 2, "both traces persisted")
+    }
+
+    func testToolRequestEndingStreamContinuesWithSecondGeneratorStream() async throws {
+        // Production cloud shape: the first stream yields only `.toolRequest`
+        // and finishes; the logical response must continue on a second
+        // stream carrying the recorded trace.
+        let summary = PracticeSummary(sessionCount: 4, totalMinutes: 90, currentStreakDays: 2)
+        let tools = StubReflectionTools(result: .practiceSummary(summary))
+        let toolRequest = ReflectionToolRequest(
+            callID: "tool-1",
+            tool: .practiceSummary,
+            arguments: .practiceSummary(PracticeSummaryQuery(daysBack: 30))
+        )
+        let generator = ScriptedReflectionGenerator([
+            [.tool(toolRequest)],
+            [.completed(ReflectionResponse(callID: "call-1", text: "You have kept a nice rhythm."))],
+        ])
+        let (vm, _, store, _) = await harness.makeHarness(generator: generator, tools: tools)
+        await vm.load()
+
+        await vm.send("How consistent have I been?")
+
+        XCTAssertEqual(generator.recordedRequests.count, 2, "exactly two generator streams for one logical response")
+        let second = try XCTUnwrap(generator.recordedRequests.last)
+        XCTAssertEqual(second.conversationID, generator.recordedRequests[0].conversationID)
+        XCTAssertEqual(second.snapshot, generator.recordedRequests[0].snapshot)
+        XCTAssertEqual(second.mode, generator.recordedRequests[0].mode)
+        XCTAssertEqual(second.toolTraces.count, 1)
+        XCTAssertEqual(second.toolTraces.first?.callID, "tool-1")
+        XCTAssertEqual(second.toolTraces.first?.result, .practiceSummary(summary))
+        XCTAssertEqual(tools.executedRequests, [toolRequest], "exactly one tool execution")
+
+        guard case .conversation(let conversation) = vm.phase else {
+            return XCTFail("expected conversation, got \(vm.phase)")
+        }
+        XCTAssertEqual(conversation.toolTraces.count, 1)
+        let modelMessages = conversation.messages.filter { $0.source == .model }
+        XCTAssertEqual(modelMessages.count, 1, "exactly one completed assistant message")
+        XCTAssertEqual(modelMessages.first?.text, "You have kept a nice rhythm.")
+        XCTAssertNil(conversation.proposal)
+        XCTAssertFalse(vm.isGenerating)
+
+        let stored = try await store.fetch(id: conversation.id)
+        XCTAssertEqual(stored?.toolTraces.count, 1)
+        XCTAssertEqual(stored?.messages.filter { $0.source == .model }.count, 1)
     }
 
     func testCancelLeavesNoPartialAssistantMessage() async throws {

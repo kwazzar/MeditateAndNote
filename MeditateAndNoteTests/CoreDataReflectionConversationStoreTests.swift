@@ -50,6 +50,7 @@ final class CoreDataReflectionConversationStoreTests: XCTestCase {
 
     private func makeSavedConversation(noteID: NoteID = NoteID()) throws -> ReflectionConversation {
         var conversation = makeConversation()
+        try conversation.setProposal(body: "I felt my shoulders relax.", at: t2)
         try conversation.markSaved(noteID: noteID, at: t3)
         return conversation
     }

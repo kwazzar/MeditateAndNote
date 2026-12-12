@@ -19,10 +19,13 @@ final class MeditationViewModel {
     private let soundPlayer: SoundPlaying
     private var engine: MeditationSessionEngine
     private(set) var phaseProgress: Double = 0
-    private(set) var completedDuration: MeditationDuration?
     /// The exact session published with the completion event; post-meditation
     /// navigation links to it so the reflection belongs to that session.
     private(set) var completedSession: MeditationSession?
+
+    var completedDuration: MeditationDuration? {
+        completedSession.map { MeditationDuration(rawValue: $0.duration.seconds) ?? .fiveMin }
+    }
     
     // `nonisolated(unsafe)` is load-bearing: `deinit` is nonisolated and cannot
     // touch MainActor state, yet it has to invalidate both timers. Everything
@@ -227,7 +230,6 @@ private extension MeditationViewModel {
                     duration: duration
                 )
                 self.completedSession = completedSession
-                self.completedDuration = MeditationDuration(rawValue: duration.seconds) ?? .fiveMin
                 self.eventBus.publish(.meditationCompleted(completedSession))
                 self.soundPlayer.play(.finished)
             }

@@ -17,6 +17,7 @@ struct ReflectionView: View {
 
     @State private var isEditingProposal = false
     @State private var showsCrisisSupport = false
+    @State private var showsDiscardConfirmation = false
     @State private var saveErrorMessage: String?
 
     var body: some View {
@@ -67,6 +68,14 @@ struct ReflectionView: View {
                 Button("OK", role: .cancel) {}
             } message: {
                 Text(saveErrorMessage ?? "The reflection couldn't be saved. Try again.")
+            }
+            .alert("Discard this reflection?", isPresented: $showsDiscardConfirmation) {
+                Button("Discard", role: .destructive) {
+                    Task { await discardConversation() }
+                }
+                Button("Keep reflection", role: .cancel) {}
+            } message: {
+                Text("This deletes the whole conversation. This can't be undone.")
             }
     }
 
@@ -205,10 +214,7 @@ struct ReflectionView: View {
                     Spacer()
 
                     Button("Discard") {
-                        Task {
-                            await viewModel.discardConversation()
-                            dismiss()
-                        }
+                        showsDiscardConfirmation = true
                     }
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(themeManager.current.danger)
@@ -225,6 +231,7 @@ struct ReflectionView: View {
                         RoundedRectangle(cornerRadius: 12)
                             .fill(themeManager.current.accentButton)
                     )
+                    .disabled(viewModel.isSaving)
                 }
             }
         }
@@ -249,6 +256,14 @@ struct ReflectionView: View {
         } catch {
             saveErrorMessage = "The reflection couldn't be saved. Try again."
         }
+    }
+
+    /// Runs only after the discard alert's explicit confirmation. Stays on
+    /// screen when the discard failed into `.failure` instead of dismissing.
+    private func discardConversation() async {
+        await viewModel.discardConversation()
+        if case .failure = viewModel.phase { return }
+        dismiss()
     }
 
     private var composer: some View {

@@ -176,6 +176,40 @@ final class ReflectionConversationTests: XCTestCase {
         XCTAssertEqual(conversation.status, .active)
     }
 
+    // MARK: - Invariants: proposal required to save, unique tool traces
+
+    func testDuplicateToolTraceCallIDIsRejected() async throws {
+        var conversation = makeConversation()
+        try conversation.recordToolTrace(trace(callID: "tool-1"), at: t1)
+
+        assertThrows(.duplicateToolTrace) {
+            try conversation.recordToolTrace(trace(callID: "tool-1"), at: t2)
+        }
+        XCTAssertEqual(conversation.toolTraces.count, 1)
+        XCTAssertEqual(conversation.updatedAt, t1, "a rejected trace must not touch updatedAt")
+
+        // A different callID still records.
+        try conversation.recordToolTrace(trace(callID: "tool-2"), at: t2)
+        XCTAssertEqual(conversation.toolTraces.map(\.callID), ["tool-1", "tool-2"])
+    }
+
+    func testMarkSavedWithoutProposalIsRejected() async throws {
+        var conversation = makeConversation()
+        let noteID = NoteID(rawValue: UUID(uuidString: "00000000-0000-0000-0000-00000000000A")!)
+
+        assertThrows(.missingProposal) {
+            try conversation.markSaved(noteID: noteID, at: t1)
+        }
+        XCTAssertEqual(conversation.status, .active)
+        XCTAssertNil(conversation.savedNoteID)
+        XCTAssertEqual(conversation.updatedAt, conversation.createdAt)
+
+        // With a proposal the same save succeeds.
+        try conversation.setProposal(body: "Draft", at: t1)
+        try conversation.markSaved(noteID: noteID, at: t2)
+        XCTAssertEqual(conversation.status, .saved)
+    }
+
     // MARK: - Proposal save is idempotent
 
     func testProposalBecomesSavedIdempotently() async throws {

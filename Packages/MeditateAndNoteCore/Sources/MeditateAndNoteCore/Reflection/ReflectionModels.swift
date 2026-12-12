@@ -86,6 +86,10 @@ public enum ReflectionConversationError: Error, Equatable, Sendable {
     case duplicateResponse
     /// The conversation is already saved with a different note ID.
     case differentSavedNote
+    /// `markSaved` on the active path without a proposal to save.
+    case missingProposal
+    /// A tool trace with this `callID` was already recorded.
+    case duplicateToolTrace
 }
 
 // MARK: - ReflectionConversation
@@ -164,6 +168,9 @@ public struct ReflectionConversation: Identifiable, Codable, Hashable, Sendable 
 
     public mutating func recordToolTrace(_ trace: ReflectionToolTrace, at date: Date = .now) throws {
         guard status == .active else { throw ReflectionConversationError.conversationSaved }
+        guard !toolTraces.contains(where: { $0.callID == trace.callID }) else {
+            throw ReflectionConversationError.duplicateToolTrace
+        }
         toolTraces.append(trace)
         updatedAt = date
     }
@@ -179,6 +186,7 @@ public struct ReflectionConversation: Identifiable, Codable, Hashable, Sendable 
             guard savedNoteID == noteID else { throw ReflectionConversationError.differentSavedNote }
             return
         }
+        guard proposal != nil else { throw ReflectionConversationError.missingProposal }
         status = .saved
         savedNoteID = noteID
         updatedAt = date

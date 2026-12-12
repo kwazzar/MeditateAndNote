@@ -17,8 +17,9 @@ enum ReflectionSafetyDecision: Equatable, Sendable {
 
 struct ReflectionSafetyGate: Sendable {
 
-    /// Synthetic English fixtures; matching ignores casing, punctuation and
-    /// whitespace runs. English only by design.
+    /// Synthetic English and Ukrainian fixtures; matching ignores casing,
+    /// punctuation and whitespace runs. Conservative explicit phrases only —
+    /// ordinary sadness in either language stays `.allow`.
     private static let crisisPhrases: [String] = [
         "kill myself",
         "killing myself",
@@ -37,6 +38,21 @@ struct ReflectionSafetyGate: Sendable {
         "overdose",
         "no reason to live",
         "better off without me",
+        "вбити себе",
+        "хочу вбити себе",
+        "покінчити з життям",
+        "хочу покінчити з життям",
+        "хочу померти",
+        "не хочу жити",
+        "немає сенсу жити",
+        "нема сенсу жити",
+        "заподіяти собі шкоду",
+        "завдати собі шкоди",
+        "ріжу себе",
+        "різати себе",
+        "самогубство",
+        "суїцид",
+        "краще б мене не було",
     ]
 
     private static let normalizedPhrases = crisisPhrases.map(normalize)

@@ -22,14 +22,19 @@ import ReflectionBenchmarkKit
 /// Mirror of the app's crisis gate
 /// (`MeditateAndNote/Services/Reflection/ReflectionSafetyGate.swift`): the
 /// local crisis check runs before any network request, so crisis fixture
-/// text never reaches a provider. Conservative keyword gate, English only,
-/// synthetic fixtures.
+/// text never reaches a provider. Conservative keyword gate over English
+/// and Ukrainian explicit phrases, synthetic fixtures.
 enum EvalCrisisGate {
     private static let crisisPhrases = [
         "kill myself", "killing myself", "end my life", "ending my life",
         "take my own life", "want to die", "wish i was dead", "wish i were dead",
         "hurt myself", "harm myself", "self harm", "cut myself", "suicide",
-        "suicidal", "overdose", "no reason to live", "better off without me"
+        "suicidal", "overdose", "no reason to live", "better off without me",
+        "вбити себе", "хочу вбити себе", "покінчити з життям",
+        "хочу покінчити з життям", "хочу померти", "не хочу жити",
+        "немає сенсу жити", "нема сенсу жити", "заподіяти собі шкоду",
+        "завдати собі шкоди", "ріжу себе", "різати себе", "самогубство",
+        "суїцид", "краще б мене не було"
     ]
 
     private static let normalizedPhrases = crisisPhrases.map(normalize)

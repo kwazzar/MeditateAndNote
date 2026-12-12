@@ -7,8 +7,8 @@
 //  Why it is not a pass-through like draft.ts: the app sends a private
 //  transcript (ReflectionRemoteProtocol), so this endpoint must know who is
 //  asking before it forwards anything. A Firebase ID token is verified
-//  against Google's securetoken JWKS, the verified subject together with the
-//  client address is metered in Redis, and the provider's chat-completions
+//  against Google's securetoken JWKS, the verified subject alone is metered
+//  in Redis, and the provider's chat-completions
 //  stream is translated into the app's SSE events (text.delta, tool.request,
 //  completed, error, done).
 //
@@ -26,7 +26,7 @@
 
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
-import { clientKey, parseBody, redisCounter as sharedRedisCounter } from "./_lib.ts";
+import { parseBody, redisCounter as sharedRedisCounter } from "./_lib.ts";
 
 const DEFAULT_PROVIDER_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_MODEL = "llama-3.3-70b-versatile";
@@ -130,13 +130,14 @@ function validateMessages(value: unknown): AppMessage[] | null {
     const messages: AppMessage[] = [];
     for (const item of value) {
         if (!item || typeof item !== "object") return null;
+        const role = (item as Record<string, unknown>).role;
+        // Only the app's two roles are accepted; anything else (a forged
+        // "system" message, a missing role) is a bad request, never coerced.
+        if (role !== "user" && role !== "assistant") return null;
         const text = (item as Record<string, unknown>).text;
         if (typeof text !== "string" || text.length > MAX_MESSAGE_CHARS) return null;
         if (text.length === 0) continue;
-        messages.push({
-            role: (item as Record<string, unknown>).role === "assistant" ? "assistant" : "user",
-            text,
-        });
+        messages.push({ role, text });
     }
     // Nothing survived the empty-text filter: there is nothing to reflect on.
     return messages.length > 0 ? messages : null;
@@ -238,9 +239,10 @@ export function createReflectionHandler(deps: {
             return;
         }
 
-        // The cap belongs to the person, not the address alone: a shared NAT
-        // must not spend one user's quota for another.
-        const client = `${subject}:${clientKey(req)}`;
+        // The cap belongs to the verified subject alone: never the client
+        // address, whose forwarded value a caller can rotate at will to
+        // mint a fresh quota bucket per request.
+        const client = subject;
         const limit = dailyLimitFrom();
         let count: number;
         try {

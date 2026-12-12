@@ -174,6 +174,7 @@ final class MainViewModelTests: XCTestCase {
         XCTAssertEqual(row?.id, discarded.id, "the single unfinished conversation is shown")
 
         // Consumed on the other tab: saved into a note.
+        _ = try await manager.setProposal(conversationID: saved.id, body: "Draft")
         _ = try await manager.markSaved(conversationID: saved.id, noteID: NoteID())
         let afterSave = await vm.unfinishedReflection()
         XCTAssertEqual(afterSave?.id, discarded.id, "a saved conversation is no longer unfinished")

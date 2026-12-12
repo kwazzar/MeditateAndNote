@@ -62,9 +62,13 @@ final actor NoteManager: NoteProvidable, NoteManageable {
     // MARK: - NoteManageable
 
     func add(_ note: Note) async throws {
+        // Authoritative existence check in the store (not the possibly stale
+        // in-memory book): re-adding an existing ID is an update, so a
+        // retry never publishes a second `.noteCreated`.
+        let existed = try await localDataSource.fetch(id: note.id) != nil
         try await localDataSource.save(note)
         book = NoteBook(notes: try await localDataSource.fetchAll())
-        eventBus.publish(.noteCreated(note))
+        eventBus.publish(existed ? .noteUpdated(note) : .noteCreated(note))
     }
 
     func update(_ note: Note) async throws {

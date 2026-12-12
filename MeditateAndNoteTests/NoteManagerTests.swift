@@ -92,6 +92,21 @@ final class NoteManagerTests: XCTestCase {
         XCTAssertEqual(notes.first?.content, NoteContent("2"))
     }
 
+    func testAdd_existingIDPublishesUpdatedNotSecondCreated() async throws {
+        // Seeded only in the underlying store (book is stale/empty): the
+        // authoritative fetch must still see the existing ID.
+        let note = Note(title: "Reflection", content: "v1")
+        let (manager, capture) = makeSUT(seedLocal: [note])
+
+        try await manager.add(note.updating(content: NoteContent("v2")))
+
+        XCTAssertEqual(capture.createdCount, 0, "an existing ID never publishes a second `.noteCreated`")
+        XCTAssertEqual(capture.updatedCount, 1)
+        let notes = await manager.currentNotes
+        XCTAssertEqual(notes.count, 1)
+        XCTAssertEqual(notes.first?.content, NoteContent("v2"))
+    }
+
     func testRefresh_reloadsFromDataSource() async throws {
         let id = NoteID()
         let (manager, _) = makeSUT(
@@ -118,6 +133,13 @@ private final class EventCapture: @unchecked Sendable {
     var createdCount: Int {
         events.filter {
             if case .noteCreated = $0 { return true }
+            return false
+        }.count
+    }
+
+    var updatedCount: Int {
+        events.filter {
+            if case .noteUpdated = $0 { return true }
             return false
         }.count
     }

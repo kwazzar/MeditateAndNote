@@ -278,6 +278,7 @@ final class ReflectionToolTests: XCTestCase {
             meditationSessionID: SessionID(),
             meditationSnapshot: snapshot()
         )
+        try conversation.setProposal(body: "Draft for note")
         try conversation.markSaved(noteID: noteID)
         return conversation
     }

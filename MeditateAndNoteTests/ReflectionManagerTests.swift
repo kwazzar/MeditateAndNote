@@ -40,6 +40,7 @@ final class ReflectionManagerTests: XCTestCase {
             meditationSessionID: SessionID(),
             meditationSnapshot: snapshot
         )
+        try conversation.setProposal(body: "Draft for note")
         try conversation.markSaved(noteID: noteID)
         return conversation
     }
@@ -245,6 +246,7 @@ final class ReflectionManagerTests: XCTestCase {
         let (manager, store, _) = await makeSUT()
         let conversation = try await manager.start(snapshot: makeSnapshot(), sessionID: SessionID())
         let noteID = NoteID(rawValue: conversation.id)
+        _ = try await manager.setProposal(conversationID: conversation.id, body: "Draft for note")
         _ = try await manager.markSaved(conversationID: conversation.id, noteID: noteID)
 
         try await manager.deleteConversations(forNoteIDs: [noteID])

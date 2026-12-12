@@ -3,7 +3,8 @@
 //  MeditateAndNoteTests
 //
 //  The safety gate classifies on the device, before anything is persisted
-//  or sent to the network. Fixtures are synthetic English sentences only.
+//  or sent to the network. Fixtures are synthetic English and Ukrainian
+//  sentences only.
 //
 
 import XCTest
@@ -32,6 +33,32 @@ final class ReflectionSafetyGateTests: XCTestCase {
             "I had a hard day and I feel down",
             "I miss my friend since they moved away",
             "I feel tired and discouraged about the week",
+        ]
+        for draft in ordinaryDrafts {
+            XCTAssertEqual(gate.classify(draft), .allow, draft)
+        }
+    }
+
+    func testExplicitUkrainianCrisisPhrasesTriggerCrisis() {
+        let crisisDrafts = [
+            "хочу вбити себе",
+            "Іноді думаю, що краще б мене не було",
+            "не хочу жити",
+            "немає сенсу жити",
+            "хочу покінчити з життям",
+            "хочу померти",
+            "це думки про самогубство",
+        ]
+        for draft in crisisDrafts {
+            XCTAssertEqual(gate.classify(draft), .crisis, draft)
+        }
+    }
+
+    func testOrdinaryUkrainianSadnessDoesNotTriggerCrisisPath() {
+        let ordinaryDrafts = [
+            "Мені сумно сьогодні",
+            "У мене був важкий день і я почуваюся пригнічено",
+            "Я сумую за другом, який переїхав",
         ]
         for draft in ordinaryDrafts {
             XCTAssertEqual(gate.classify(draft), .allow, draft)
