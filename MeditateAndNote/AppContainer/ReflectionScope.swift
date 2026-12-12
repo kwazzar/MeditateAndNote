@@ -143,10 +143,11 @@ private struct ResumedReflectionTools: ReflectionToolExecuting {
     }
 }
 
-/// The endpoint gate as a generator: without a configured proxy there is no
-/// cloud provider, so generation fails typed instead of silently picking
-/// another provider.
-private struct UnavailableReflectionGenerator: ReflectionGenerating {
+/// Typed unavailability as a generator: without a configured proxy there is
+/// no cloud provider, and an opted-in AFM that cannot run has no adapter —
+/// either way generation fails typed instead of silently picking another
+/// provider. Shared by ReflectionScope and ReflectionGeneratorFactory.
+struct UnavailableReflectionGenerator: ReflectionGenerating {
     func stream(_ request: ReflectionGenerationRequest) -> AsyncThrowingStream<ReflectionStreamEvent, Error> {
         AsyncThrowingStream { continuation in
             continuation.finish(throwing: ReflectionGenerationError.unavailable)

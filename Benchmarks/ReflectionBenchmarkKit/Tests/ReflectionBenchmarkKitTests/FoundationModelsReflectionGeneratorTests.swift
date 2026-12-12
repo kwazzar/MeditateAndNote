@@ -61,6 +61,15 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
         }
     }
 
+    /// Yields one snapshot and then never finishes — a stalled model.
+    private struct StalledStreamingSession: ReflectionStreamingSession {
+        func streamResponse(to prompt: String) -> AsyncThrowingStream<String, Error> {
+            AsyncThrowingStream { continuation in
+                continuation.yield("partial")
+            }
+        }
+    }
+
     private func generator(available: Bool = true, parts: [String]) -> FoundationModelsReflectionGenerator {
         FoundationModelsReflectionGenerator(
             availability: StaticAvailability(available: available),
@@ -115,6 +124,48 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
         XCTAssertEqual(accumulator.append("Hello wor"), " wor")
     }
 
+    func testGraphemeSplitAcrossSnapshotsKeepsFullText() async throws {
+        // 👨‍👩‍👧 is one Character composed of several scalars; AFM may split it
+        // across snapshots. A Character-prefix comparison would treat every
+        // later snapshot as a rewrite and drop the whole rest of the
+        // response, so the accumulator must compare UTF-8 code units.
+        let family = "👨‍👩‍👧"
+        let full = "Meditating with my family \(family) tonight."
+        let split = "Meditating with my family 👨"   // byte-prefix of `full`
+        XCTAssertTrue(full.utf8.starts(with: split.utf8), "the first snapshot really is a byte-prefix of the full text")
+
+        let adapter = generator(parts: [split, full])
+
+        let (events, thrown) = await collectEvents(from: adapter.stream(request))
+
+        XCTAssertNil(thrown)
+        let deltas = events.compactMap { event -> String? in
+            if case .textDelta(let delta) = event { return delta }
+            return nil
+        }
+        XCTAssertEqual(deltas.joined(), full, "the split grapheme's deltas concatenate back to the full text")
+        guard case .completed(let response)? = events.last else {
+            return XCTFail("expected a completed response")
+        }
+        XCTAssertEqual(response.text, full, "the completed text is the full response, not just the first snapshot")
+    }
+
+    func testStalledResponseFailsTypedAsTimeout() async throws {
+        let adapter = FoundationModelsReflectionGenerator(
+            availability: StaticAvailability(available: true),
+            sessionFactory: { _, _ in StalledStreamingSession() },
+            watchdogTimeout: .milliseconds(50)
+        )
+
+        let (events, thrown) = await collectEvents(from: adapter.stream(request))
+
+        XCTAssertEqual(thrown as? ReflectionGenerationError, .timeout, "a stalled response fails typed instead of hanging")
+        XCTAssertFalse(events.contains { event in
+            if case .completed = event { return true }
+            return false
+        }, "a stalled response never completes")
+    }
+
     func testCompletedTextMatchesFinalAssistantMessage() async throws {
         let adapter = generator(parts: ["Hello", "Hello wor", "Hello world"])
 
@@ -137,9 +188,8 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
 
     func testNativeToolArgumentsMapToBoundedReflectionToolRequest() async throws {
         let (stream, continuation) = AsyncThrowingStream<ReflectionStreamEvent, Error>.makeStream()
-        let sink = ReflectionToolEventSink(continuation: continuation)
-        let findTool = FindReflectionsNativeTool(sink: sink)
-        let summaryTool = PracticeSummaryNativeTool(sink: sink)
+        let findTool = FindReflectionsNativeTool(continuation: continuation)
+        let summaryTool = PracticeSummaryNativeTool(continuation: continuation)
 
         let output = try await findTool.call(arguments: FindReflectionsArguments(
             query: String(repeating: "c", count: 300),
@@ -172,7 +222,7 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
 
     // MARK: - Context rehydration
 
-    func testTranscriptRehydratesCanonicalMessagesAndToolTraces() {
+    func testTranscriptRehydratesCanonicalMessagesAndToolTraces() throws {
         let userMessage = ReflectionMessage(role: .user, source: nil, sourceCallID: nil, text: "I feel calmer", createdAt: .now)
         let modelMessage = ReflectionMessage(
             role: .assistant, source: .model, sourceCallID: "call-1", text: "That sounds restorative.", createdAt: .now
@@ -182,6 +232,18 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
             tool: .practiceSummary,
             arguments: .practiceSummary(PracticeSummaryQuery(daysBack: 30)),
             result: .practiceSummary(PracticeSummary(sessionCount: 4, totalMinutes: 90, currentStreakDays: 2)),
+            sourceNoteIDs: []
+        )
+        let findTrace = ReflectionToolTrace(
+            callID: "tool-2",
+            tool: .findReflections,
+            arguments: .findReflections(FindReflectionsQuery(query: nil, limit: 2)),
+            result: .reflections([ReflectionExcerpt(
+                noteID: NoteID(),
+                title: "Body Scan",
+                date: .now,
+                text: "Felt the tension leave my shoulders."
+            )]),
             sourceNoteIDs: []
         )
         let request = ReflectionGenerationRequest(
@@ -195,7 +257,7 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
             ),
             mode: .followUp,
             messages: [userMessage, modelMessage],
-            toolTraces: [trace],
+            toolTraces: [trace, findTrace],
             modelFollowUpCount: 1
         )
 
@@ -212,16 +274,33 @@ final class FoundationModelsReflectionGeneratorTests: XCTestCase {
                 kinds.append("response")
             case .toolCalls(let calls):
                 kinds.append("toolCalls")
-                XCTAssertEqual(calls.first?.toolName, "practiceSummary")
-                XCTAssertEqual(calls.first?.id, "tool-1")
+                if calls.first?.toolName == "practiceSummary" {
+                    XCTAssertEqual(calls.first?.id, "tool-1")
+                }
             case .toolOutput(let output):
                 kinds.append("toolOutput")
-                XCTAssertEqual(output.id, "tool-1")
+                if output.toolName == "practiceSummary" {
+                    XCTAssertEqual(output.id, "tool-1")
+                }
             @unknown default:
                 kinds.append("unknown")
             }
         }
-        XCTAssertEqual(kinds, ["instructions", "toolCalls", "toolOutput", "prompt", "response"])
+        XCTAssertEqual(kinds, [
+            "instructions", "toolCalls", "toolOutput", "toolCalls", "toolOutput", "prompt", "response"
+        ])
+
+        // The findReflections trace rehydrates with its nil query mapped to
+        // an empty string and the limit preserved.
+        let findCall = transcript.compactMap { entry -> Transcript.ToolCall? in
+            if case .toolCalls(let calls) = entry, calls.first?.toolName == "findReflections" {
+                return calls.first
+            }
+            return nil
+        }.first
+        let arguments = try XCTUnwrap(findCall?.arguments, "the findReflections tool call rehydrates")
+        XCTAssertEqual(try arguments.value(String.self, forProperty: "query"), "", "nil query maps to an empty string")
+        XCTAssertEqual(try arguments.value(Int.self, forProperty: "limit"), 2)
     }
 
     // MARK: - Error mapping

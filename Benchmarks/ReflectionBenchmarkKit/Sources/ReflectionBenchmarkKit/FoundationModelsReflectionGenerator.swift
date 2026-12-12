@@ -60,36 +60,29 @@ private struct FoundationModelsStreamingSession: ReflectionStreamingSession {
 // MARK: - Delta accumulation
 
 @available(iOS 26.0, macOS 26.0, *)
-/// Tracks the text emitted so far and derives the uncaptured suffix.
+/// Tracks the text emitted so far and derives the uncaptured suffix. Compares
+/// UTF-8 code units, not Characters: AFM may split a composed grapheme across
+/// snapshots, and a Character-prefix comparison would then treat every later
+/// snapshot as a rewrite and drop the whole rest of the response.
 struct TextDeltaAccumulator {
     private(set) var text = ""
 
     /// The suffix of `partial` not yet emitted, or nil when the snapshot did
     /// not grow monotonically (repeated or rewritten text is dropped).
     mutating func append(_ partial: String) -> String? {
-        guard partial.hasPrefix(text), partial.count > text.count else { return nil }
-        let delta = String(partial.dropFirst(text.count))
+        guard partial.utf8.count > text.utf8.count, partial.utf8.starts(with: text.utf8) else { return nil }
+        let delta = String(decoding: partial.utf8.dropFirst(text.utf8.count), as: UTF8.self)
         text = partial
         return delta
     }
 }
 
+// MARK: - Watchdog
+
+/// The response produced no completion within the watchdog deadline.
+private struct StalledResponseError: Error {}
+
 // MARK: - Native tools
-
-@available(iOS 26.0, macOS 26.0, *)
-/// Forwards bounded tool requests onto the event stream while the session is
-/// still generating; the app's view model executes and records them.
-final class ReflectionToolEventSink: Sendable {
-    private let continuation: AsyncThrowingStream<ReflectionStreamEvent, Error>.Continuation
-
-    init(continuation: AsyncThrowingStream<ReflectionStreamEvent, Error>.Continuation) {
-        self.continuation = continuation
-    }
-
-    func emit(_ request: ReflectionToolRequest) {
-        continuation.yield(.toolRequest(request))
-    }
-}
 
 @available(iOS 26.0, macOS 26.0, *)
 enum ReflectionToolAcknowledgment {
@@ -112,7 +105,7 @@ struct PracticeSummaryNativeTool: Tool {
     /// Mirrors ReflectionToolCoordinator's fixed 30-day window.
     static let windowDays = 30
 
-    let sink: ReflectionToolEventSink
+    let continuation: AsyncThrowingStream<ReflectionStreamEvent, Error>.Continuation
 
     var name: String { ReflectionToolName.practiceSummary.rawValue }
     var description: String {
@@ -120,11 +113,11 @@ struct PracticeSummaryNativeTool: Tool {
     }
 
     func call(arguments: PracticeSummaryArguments) async throws -> String {
-        sink.emit(ReflectionToolRequest(
+        continuation.yield(.toolRequest(ReflectionToolRequest(
             callID: UUID().uuidString,
             tool: .practiceSummary,
             arguments: .practiceSummary(PracticeSummaryQuery(daysBack: Self.windowDays))
-        ))
+        )))
         return ReflectionToolAcknowledgment.text
     }
 }
@@ -146,7 +139,7 @@ struct FindReflectionsNativeTool: Tool {
     static let minLimit = 1
     static let maxLimit = 3
 
-    let sink: ReflectionToolEventSink
+    let continuation: AsyncThrowingStream<ReflectionStreamEvent, Error>.Continuation
 
     var name: String { ReflectionToolName.findReflections.rawValue }
     var description: String {
@@ -154,14 +147,14 @@ struct FindReflectionsNativeTool: Tool {
     }
 
     func call(arguments: FindReflectionsArguments) async throws -> String {
-        sink.emit(ReflectionToolRequest(
+        continuation.yield(.toolRequest(ReflectionToolRequest(
             callID: UUID().uuidString,
             tool: .findReflections,
             arguments: .findReflections(FindReflectionsQuery(
                 query: String(arguments.query.prefix(Self.maxQueryLength)),
                 limit: min(max(arguments.limit, Self.minLimit), Self.maxLimit)
             ))
-        ))
+        )))
         return ReflectionToolAcknowledgment.text
     }
 }
@@ -171,28 +164,37 @@ struct FindReflectionsNativeTool: Tool {
 @available(iOS 26.0, macOS 26.0, *)
 public final class FoundationModelsReflectionGenerator: ReflectionGenerating {
 
+    /// Bounds one streamed response: a model that never finishes fails typed
+    /// instead of hanging the benchmark.
+    static let defaultWatchdogTimeout: Duration = .seconds(60)
+
     private let availability: any ReflectionAvailabilityReading
+    private let watchdogTimeout: Duration
     private let sessionFactory: @Sendable (
         _ tools: [any Tool],
         _ transcript: Transcript
     ) -> any ReflectionStreamingSession
 
-    public init(availability: ReflectionAvailabilityReading = SystemReflectionAvailability()) {
-        self.availability = availability
-        self.sessionFactory = { tools, transcript in
-            FoundationModelsStreamingSession(session: LanguageModelSession(
-                model: .default,
-                tools: tools,
-                transcript: transcript
-            ))
-        }
+    public convenience init(availability: ReflectionAvailabilityReading = SystemReflectionAvailability()) {
+        self.init(
+            availability: availability,
+            sessionFactory: { tools, transcript in
+                FoundationModelsStreamingSession(session: LanguageModelSession(
+                    model: .default,
+                    tools: tools,
+                    transcript: transcript
+                ))
+            }
+        )
     }
 
     init(
         availability: ReflectionAvailabilityReading = SystemReflectionAvailability(),
-        sessionFactory: @escaping @Sendable ([any Tool], Transcript) -> any ReflectionStreamingSession
+        sessionFactory: @escaping @Sendable ([any Tool], Transcript) -> any ReflectionStreamingSession,
+        watchdogTimeout: Duration = FoundationModelsReflectionGenerator.defaultWatchdogTimeout
     ) {
         self.availability = availability
+        self.watchdogTimeout = watchdogTimeout
         self.sessionFactory = sessionFactory
     }
 
@@ -205,14 +207,17 @@ public final class FoundationModelsReflectionGenerator: ReflectionGenerating {
                     continuation.finish(throwing: ReflectionGenerationError.unavailable)
                     return
                 }
-                let sink = ReflectionToolEventSink(continuation: continuation)
                 let session = sessionFactory(
-                    [PracticeSummaryNativeTool(sink: sink), FindReflectionsNativeTool(sink: sink)],
+                    [
+                        PracticeSummaryNativeTool(continuation: continuation),
+                        FindReflectionsNativeTool(continuation: continuation)
+                    ],
                     Self.transcript(for: request)
                 )
                 await Self.emit(
                     partials: session.streamResponse(to: Self.prompt(for: request)),
                     callID: UUID().uuidString,
+                    watchdogTimeout: watchdogTimeout,
                     into: continuation
                 )
             }
@@ -224,19 +229,45 @@ public final class FoundationModelsReflectionGenerator: ReflectionGenerating {
 
     /// Consumes accumulated-text snapshots, forwards monotonic text deltas,
     /// and ends with exactly one completed response carrying the full text.
+    /// A watchdog bounds the whole consumption: if the response does not
+    /// finish within `watchdogTimeout`, the stream fails typed instead of
+    /// hanging. The deadline sleep is cancelled as soon as the response
+    /// completes, so the success path waits for nothing.
     static func emit(
         partials: some AsyncSequence<String, Error> & Sendable,
         callID: String,
+        watchdogTimeout: Duration,
         into continuation: AsyncThrowingStream<ReflectionStreamEvent, Error>.Continuation
     ) async {
-        var accumulator = TextDeltaAccumulator()
         do {
-            for try await partial in partials {
-                if let delta = accumulator.append(partial) {
-                    continuation.yield(.textDelta(delta))
+            let text = try await withThrowingTaskGroup(of: String.self) { group in
+                group.addTask {
+                    var accumulator = TextDeltaAccumulator()
+                    for try await partial in partials {
+                        if let delta = accumulator.append(partial) {
+                            continuation.yield(.textDelta(delta))
+                        }
+                    }
+                    return accumulator.text
+                }
+                group.addTask {
+                    try await Task.sleep(for: watchdogTimeout)
+                    throw StalledResponseError()
+                }
+                do {
+                    let text = try await group.next() ?? ""
+                    group.cancelAll()
+                    // Drain the cancelled loser so its cancellation error
+                    // cannot surface when the group scope exits.
+                    _ = try? await group.next()
+                    return text
+                } catch {
+                    group.cancelAll()
+                    _ = try? await group.next()
+                    throw error
                 }
             }
-            continuation.yield(.completed(ReflectionResponse(callID: callID, text: accumulator.text)))
+            continuation.yield(.completed(ReflectionResponse(callID: callID, text: text)))
             continuation.finish()
         } catch {
             continuation.finish(throwing: generationError(for: error))
@@ -245,6 +276,7 @@ public final class FoundationModelsReflectionGenerator: ReflectionGenerating {
 
     static func generationError(for error: any Error) -> ReflectionGenerationError {
         if let domainError = error as? ReflectionGenerationError { return domainError }
+        if error is StalledResponseError { return .timeout }
         if error is CancellationError { return .cancelled }
         guard let generationError = error as? LanguageModelSession.GenerationError else {
             return .providerUnavailable

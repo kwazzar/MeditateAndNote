@@ -7,7 +7,8 @@
 //  REFLECTION_ENABLE_AFM_BENCHMARK == "1", and an unavailable AFM fails typed
 //  — never a silent provider switch. Availability is injected, so no test
 //  depends on Apple Intelligence being enabled; the cloud stub announces
-//  itself with a marker delta.
+//  itself with a marker delta and is identifiable as a type, so the tests can
+//  tell the selected generator apart from the cloud proxy.
 //
 
 import XCTest
@@ -107,14 +108,38 @@ final class ReflectionGeneratorFactoryTests: XCTestCase {
     }
 
     func testAFMRequiresExplicitBenchmarkEnvironment() async {
-        let (events, thrown) = await collectEvents(from: ReflectionGeneratorFactory.make(
+        let selected = ReflectionGeneratorFactory.make(
             cloud: CloudStub(),
             environment: [Self.environmentKey: "1"],
             availability: UnavailableAvailability()
-        ))
+        )
 
-        XCTAssertEqual(thrown as? ReflectionGenerationError, .unavailable, "the explicit opt-in selects the AFM adapter")
-        XCTAssertTrue(events.isEmpty, "an unavailable AFM adapter yields no events")
+        // The cloud stub is identifiable as a type, so the selection itself —
+        // not just its stream behavior — proves the AFM path was chosen, even
+        // with AFM unavailable.
+        XCTAssertFalse(
+            selected is CloudStub,
+            "the explicit opt-in selects the AFM path, never the identifiable cloud stub"
+        )
+
+        let (events, thrown) = await collectEvents(from: selected)
+
+        XCTAssertEqual(thrown as? ReflectionGenerationError, .unavailable, "the opted-in AFM path fails typed when unavailable")
+        XCTAssertTrue(events.isEmpty, "an unavailable AFM adapter yields no events — never the cloud stub marker")
+    }
+
+    func testCloudStaysUnconstructedWhenAFMIsSelected() {
+        final class ConstructionProbe { var built = false }
+        let probe = ConstructionProbe()
+
+        let selected = ReflectionGeneratorFactory.make(
+            cloud: { probe.built = true; return CloudStub() }(),
+            environment: [Self.environmentKey: "1"],
+            availability: UnavailableAvailability()
+        )
+
+        XCTAssertFalse(selected is CloudStub)
+        XCTAssertFalse(probe.built, "the cloud autoclosure is evaluated only when cloud is actually selected")
     }
 
     func testUnavailableAFMDoesNotFallBackSilentlyToCloud() async {

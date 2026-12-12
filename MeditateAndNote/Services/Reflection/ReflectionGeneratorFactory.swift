@@ -16,41 +16,25 @@ enum ReflectionGeneratorFactory {
     static let benchmarkEnvironmentKey = "REFLECTION_ENABLE_AFM_BENCHMARK"
 
     /// Cloud unless the benchmark environment is explicitly set. The
-    /// autoclosure keeps the cloud proxy unconstructed when AFM is selected.
+    /// autoclosure is evaluated only in the cloud branch, so the cloud proxy
+    /// stays unconstructed when the AFM adapter is selected. Availability is
+    /// a defaulted injection point so the opt-in behavior is testable without
+    /// Apple Intelligence being enabled.
     static func make(
         cloud: @autoclosure @escaping () -> any ReflectionGenerating,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> any ReflectionGenerating {
-        make(cloud: cloud(), environment: environment, availability: SystemReflectionAvailability())
-    }
-
-    /// Availability is an injection point so the opt-in behavior is testable
-    /// without Apple Intelligence being enabled.
-    static func make(
-        cloud: @autoclosure @escaping () -> any ReflectionGenerating,
-        environment: [String: String],
-        availability: any ReflectionAvailabilityReading
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        availability: any ReflectionAvailabilityReading = SystemReflectionAvailability()
     ) -> any ReflectionGenerating {
         guard environment[benchmarkEnvironmentKey] == "1" else {
             return cloud()
         }
         #if canImport(FoundationModels)
         guard #available(iOS 26.0, macOS 26.0, *) else {
-            return UnavailableBenchmarkGenerator()
+            return UnavailableReflectionGenerator()
         }
         return FoundationModelsReflectionGenerator(availability: availability)
         #else
-        return UnavailableBenchmarkGenerator()
+        return UnavailableReflectionGenerator()
         #endif
-    }
-}
-
-/// The opt-in benchmark was requested but AFM cannot run (old OS or no
-/// FoundationModels module): typed failure instead of cloud fallback.
-private struct UnavailableBenchmarkGenerator: ReflectionGenerating {
-    func stream(_ request: ReflectionGenerationRequest) -> AsyncThrowingStream<ReflectionStreamEvent, Error> {
-        AsyncThrowingStream { continuation in
-            continuation.finish(throwing: ReflectionGenerationError.unavailable)
-        }
     }
 }
