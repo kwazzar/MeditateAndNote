@@ -12,10 +12,10 @@
 //  stream is translated into the app's SSE events (text.delta, tool.request,
 //  completed, error, done).
 //
-//  The translation lives in this file on purpose. The helpers it shares
-//  with draft.ts live in `_lib.ts`: Vercel does not deploy underscore-
-//  prefixed files as functions, and each function bundles the files it
-//  imports.
+//  The translation lives in this file on purpose, and the small helpers
+//  below are intentionally duplicated from draft.ts: Vercel deploys api
+//  functions per file, and a shared `_lib.ts` import was not traced into
+//  the production bundle (ERR_MODULE_NOT_FOUND in runtime logs).
 //
 //  Public traffic fails closed: without a working verifier or a working
 //  quota store the endpoint refuses every request with 503 rather than
@@ -26,7 +26,6 @@
 
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { randomUUID } from "node:crypto";
-import { parseBody, redisCounter as sharedRedisCounter } from "./_lib.ts";
 
 const DEFAULT_PROVIDER_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_MODEL = "llama-3.3-70b-versatile";
@@ -411,6 +410,37 @@ function sanitizeArguments(name: string, raw: string): Record<string, unknown> {
     return query === null ? { limit } : { query, limit };
 }
 
+/** The request's JSON body, however the platform delivered it. */
+function parseBody(body: unknown): Record<string, unknown> | null {
+    if (typeof body === "string") {
+        try {
+            const parsed = JSON.parse(body);
+            return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+        } catch {
+            return null;
+        }
+    }
+    if (body && typeof body === "object") return body as Record<string, unknown>;
+    return null;
+}
+
+/** The day a count belongs to, in UTC. */
+function today(): string {
+    return new Date().toISOString().slice(0, 10);
+}
+
+/** Two days, so yesterday's key outlives the day it belongs to. */
+const KEY_TTL_SECONDS = 172800;
+
+/** The caller is part of a Redis key, so keep it tame. */
+function keyPart(client: string): string {
+    return client.replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 64);
+}
+
+function counterKey(client: string): string {
+    return `mn:reflection:${today()}:${keyPart(client)}`;
+}
+
 // MARK: - The quota counter
 //
 // How many reflections one caller got today. The count lives in Redis so it
@@ -421,7 +451,32 @@ function sanitizeArguments(name: string, raw: string): Record<string, unknown> {
 
 /** The deployment's Redis counter, its keys namespaced for this endpoint. */
 export function redisCounter(baseURL: string, token: string): QuotaCounter {
-    return sharedRedisCounter(baseURL, token, "mn:reflection");
+    const endpoint = `${baseURL.replace(/\/+$/, "")}/pipeline`;
+    return {
+        async increment(client: string): Promise<number> {
+            const redisKey = counterKey(client);
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify([
+                    ["INCR", redisKey],
+                    ["EXPIRE", redisKey, KEY_TTL_SECONDS],
+                ]),
+            });
+            if (!response.ok) {
+                throw new Error(`the counter store answered ${response.status}`);
+            }
+            const body = (await response.json()) as { result?: unknown }[] | null;
+            const count = Number(body?.[0]?.result);
+            if (!Number.isFinite(count)) {
+                throw new Error("the counter store answered without a count");
+            }
+            return count;
+        },
+    };
 }
 
 /** The deployment's counter, or null without a store - which fails closed. */

@@ -16,17 +16,54 @@
 //  The function never logs the key, the prompt or the answer: the note text
 //  is the user's, and the proxy sees all of it.
 //
-//  The helpers this function shares with reflection.ts live in `_lib.ts`:
-//  Vercel does not deploy underscore-prefixed files as functions, and each
-//  function bundles the files it imports.
-//
-
-import { clientKey, parseBody, redisCounter as sharedRedisCounter, today } from "./_lib.ts";
+//  This file is intentionally self-contained: Vercel deploys api functions
+//  per file, and a shared `_lib.ts` import was not traced into the
+//  production bundle (ERR_MODULE_NOT_FOUND in runtime logs). Duplicating
+//  the small helpers below is cheaper than a broken proxy.
 
 const DEFAULT_GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_MODEL = "llama-3.3-70b-versatile";
 const DEFAULT_MAX_TOKENS = 700;
 const DEFAULT_DAILY_LIMIT = 50;
+
+/** The caller's address as the proxy sees it, or "unknown". */
+function clientKey(req: { headers?: Record<string, unknown> }): string {
+    const forwarded = req.headers?.["x-forwarded-for"];
+    const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
+    const ip = typeof raw === "string" ? raw.split(",")[0].trim() : "";
+    return ip || "unknown";
+}
+
+/** The request's JSON body, however the platform delivered it. */
+function parseBody(body: unknown): Record<string, unknown> | null {
+    if (typeof body === "string") {
+        try {
+            const parsed = JSON.parse(body);
+            return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : null;
+        } catch {
+            return null;
+        }
+    }
+    if (body && typeof body === "object") return body as Record<string, unknown>;
+    return null;
+}
+
+/** The day a count belongs to, in UTC. */
+function today(): string {
+    return new Date().toISOString().slice(0, 10);
+}
+
+/** Two days, so yesterday's key outlives the day it belongs to. */
+const KEY_TTL_SECONDS = 172800;
+
+/** The caller is part of a Redis key, so keep it tame. */
+function keyPart(client: string): string {
+    return client.replace(/[^a-zA-Z0-9._:-]/g, "_").slice(0, 64);
+}
+
+function counterKey(client: string): string {
+    return `mn:draft:${today()}:${keyPart(client)}`;
+}
 
 /**
  * The counter of last resort: the process-local one. It is used when the
@@ -189,7 +226,32 @@ export function memoryCounter(): DailyCounter {
  * this endpoint.
  */
 export function redisCounter(baseURL: string, token: string): DailyCounter {
-    return sharedRedisCounter(baseURL, token, "mn:draft");
+    const endpoint = `${baseURL.replace(/\/+$/, "")}/pipeline`;
+    return {
+        async increment(client: string): Promise<number> {
+            const redisKey = counterKey(client);
+            const response = await fetch(endpoint, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+                body: JSON.stringify([
+                    ["INCR", redisKey],
+                    ["EXPIRE", redisKey, KEY_TTL_SECONDS],
+                ]),
+            });
+            if (!response.ok) {
+                throw new Error(`the counter store answered ${response.status}`);
+            }
+            const body = (await response.json()) as { result?: unknown }[] | null;
+            const count = Number(body?.[0]?.result);
+            if (!Number.isFinite(count)) {
+                throw new Error("the counter store answered without a count");
+            }
+            return count;
+        },
+    };
 }
 
 /**
