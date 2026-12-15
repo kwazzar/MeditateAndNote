@@ -562,6 +562,7 @@ struct ReflectionEvalRunner {
         var output: String?
         var casesPath: String?
         var hostLabel: String?
+        var delayMs = 0
         var checkOnly = false
     }
 
@@ -595,6 +596,13 @@ struct ReflectionEvalRunner {
             case "--output": arguments.output = value("--output")
             case "--cases": arguments.casesPath = value("--cases")
             case "--host-label": arguments.hostLabel = value("--host-label")
+            case "--delay-ms":
+                let rawDelay = value("--delay-ms") ?? ""
+                guard let parsedDelay = Int(rawDelay), (0...300_000).contains(parsedDelay) else {
+                    FileHandle.standardError.write(Data("invalid value for --delay-ms: \(rawDelay)\n\(usage)\n".utf8))
+                    exit(2)
+                }
+                arguments.delayMs = parsedDelay
             case "--check-only": arguments.checkOnly = true
             case "--help", "-h":
                 print(usage)
@@ -617,6 +625,8 @@ struct ReflectionEvalRunner {
       --output PATH     Report JSON path (default: results/report.json)
       --cases PATH      Fixture path (default: Fixtures/reflection-eval-cases.json)
       --host-label S    Host label override (default: Mac M4 on macOS)
+      --delay-ms N      Delay between runs in milliseconds (default 0;
+                        use for provider rate limits)
       --check-only      Print availability/configuration and exit
 
     Providers:
@@ -717,6 +727,8 @@ struct ReflectionEvalRunner {
         var firstStreamDone = false
 
         var caseResults: [ReflectionEvalReportDocument.CaseResult] = []
+        var completedRuns = 0
+        let totalRuns = evalCases.count * repetitions
         for evalCase in evalCases {
             var runs: [ReflectionEvalRun] = []
             for repetition in 1...repetitions {
@@ -732,6 +744,10 @@ struct ReflectionEvalRunner {
                 let marker = run.passed ? "pass" : "FAIL"
                 let detail = run.failedAssertions.isEmpty ? "" : " — \(run.failedAssertions.joined(separator: ", "))"
                 print("[\(evalCase.id)] rep \(repetition)/\(repetitions) \(marker)\(detail)")
+                completedRuns += 1
+                if arguments.delayMs > 0 && completedRuns < totalRuns {
+                    try? await Task.sleep(nanoseconds: UInt64(arguments.delayMs) * 1_000_000)
+                }
             }
             caseResults.append(ReflectionEvalReportDocument.CaseResult(
                 caseID: evalCase.id,
