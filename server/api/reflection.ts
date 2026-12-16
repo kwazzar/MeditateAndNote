@@ -257,11 +257,23 @@ export function createReflectionHandler(deps: {
             return;
         }
 
+        const mappedMessages = messages.map((message) => ({ role: message.role, content: message.text }));
+        // A proposal is generated right after an assistant follow-up, so the
+        // transcript can end with a model turn. Some providers reject that
+        // shape ("Requests ending with a model turn are not supported"), so
+        // close it with an explicit user instruction to draft the note.
+        if (mappedMessages[mappedMessages.length - 1]?.role === "assistant") {
+            mappedMessages.push({
+                role: "user",
+                content: "Please draft the note now based on the conversation above.",
+            });
+        }
+
         const payload = {
             model: process.env.REFLECTION_MODEL || process.env.GROQ_MODEL || DEFAULT_MODEL,
             messages: [
                 { role: "system", content: systemContext(body, traces) },
-                ...messages.map((message) => ({ role: message.role, content: message.text })),
+                ...mappedMessages,
             ],
             temperature: TEMPERATURE,
             max_tokens: mode === "proposal" ? PROPOSAL_MAX_TOKENS : FOLLOWUP_MAX_TOKENS,

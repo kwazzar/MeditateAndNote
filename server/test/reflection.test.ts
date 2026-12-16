@@ -450,6 +450,22 @@ test("reflection pins model caps and tool schemas", async () => {
         const proposalSent = JSON.parse(upstream.calls[3].init.body);
         assert.equal(proposalSent.max_tokens, 800, "a proposal is capped at 800 tokens");
         assert.equal(proposalSent.tools, undefined, "a proposal gets no tools");
+
+        await handler(
+            reflectionRequest({
+                mode: "proposal",
+                messages: [
+                    { id: "A1", role: "assistant", source: "app", sourceCallID: null, text: "How do you feel after this practice?", createdAt: 777600001 },
+                    { id: "A2", role: "user", source: null, sourceCallID: null, text: "Quiet, in a good way", createdAt: 777600002 },
+                    { id: "A3", role: "assistant", source: "model", sourceCallID: "call-1", text: "What stood out most?", createdAt: 777600003 },
+                ],
+            }),
+            fakeRes(),
+        );
+        const proposalAfterAssistant = JSON.parse(upstream.calls[4].init.body);
+        const lastMessage = proposalAfterAssistant.messages[proposalAfterAssistant.messages.length - 1];
+        assert.equal(lastMessage.role, "user", "a proposal after an assistant turn gets a closing user instruction");
+        assert.match(lastMessage.content, /draft the note now/i);
     } finally {
         restoreEnv(saved);
     }
