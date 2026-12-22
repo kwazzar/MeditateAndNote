@@ -125,6 +125,7 @@
 | Gemini adapter: server `npm test` | 24/24 |
 | Gemini adapter: targeted iOS Reflection tests (XcodeBuildMCP) | 42/42 |
 | Gemini native local diagnostic (24 cases × 3, 3 батчі) | 69/72 deterministic, tool accuracy 1.00 у tool-батчах |
+| Gemini staging preview (deployed, real Firebase auth, eval subset × 3) | 12/12 deterministic, tool accuracy 1.00 |
 | Фінальний whole-branch review | With fixes → фікс-хвиля `09230f3` |
 | Scoped re-review фікс-хвилі | All findings addressed, no new Critical/Important breakage |
 
@@ -237,7 +238,7 @@ swift run reflection-eval \
 ## 4. Ризики / не перевірено
 
 - Live cloud quality/latency/cost не виміряні через відсутність секретів у середовищі виконання.
-- Gemini native прогнано локально на всіх 24 кейсах (69/72 deterministic), але це local harness, а не production endpoint; human rubric лишається відкритим, production не перемкнено.
+- Gemini native прогнано локально на всіх 24 кейсах (69/72 deterministic) і точково на staging preview через задеплоєний ендпоінт (12/12); human rubric лишається відкритим, production не перемкнено (preview env лише).
 - Gemini free tier непридатний для реальних рефлексій за terms (Unpaid Services: контент може використовуватися для покращення продуктів, можливий human review). Production на Gemini можливий лише на Paid tier; Groq retention досі не перевірено.
 - Deployed Vercel/Firebase/Groq конфігурація не верифікована з коду.
 - Фізичний iPhone AFM performance/thermals/battery не виміряні.

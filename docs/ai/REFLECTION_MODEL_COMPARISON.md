@@ -141,6 +141,18 @@ Terms/pricing checked 2026-12-22 against Google's official Gemini API pages
   and are not guaranteed; this matches the burst `quotaExceeded` runs observed
   locally at `--delay-ms 500`.
 
+Staging check (2026-12-22): a Vercel **preview** deployment of the same commit
+ran with `REFLECTION_PROVIDER=gemini` in preview env only (production remains
+the Groq deployment, unchanged). Real Firebase anonymous auth was verified,
+including a `practiceSummary` tool round-trip whose replayed call carried the
+returned `thoughtSignature` and completed with text. A deployed-endpoint eval
+subset (`quality-calm`, `quality-mixed`, `tool-practice`, `tool-matching` × 3,
+`--delay-ms 6000`) passed **12/12** with tool accuracy 1.00:
+`Benchmarks/results/2026-12-22/gemini-staging-preview.json`. The preview shares
+the production Firebase project and Redis counter (env vars targeted at
+Production+Preview; preview daily limit is 0), so this verifies the deployed
+path but is not a production switch.
+
 ## Privacy comparison
 
 | Dimension | Apple Foundation Models (`SystemLanguageModel`) | Cloud proxy |
