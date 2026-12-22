@@ -257,18 +257,23 @@ public struct ReflectionToolTrace: Codable, Hashable, Sendable {
     public let arguments: ReflectionToolArguments
     public let result: ReflectionToolResult?
     public let sourceNoteIDs: [NoteID]
+    /// Carried from the tool request so the proxy can replay the call with
+    /// the provider's thought signature attached (Gemini); nil otherwise.
+    public let thoughtSignature: String?
 
     public init(
         callID: String,
         tool: ReflectionToolName,
         arguments: ReflectionToolArguments,
         result: ReflectionToolResult?,
-        sourceNoteIDs: [NoteID]
+        sourceNoteIDs: [NoteID],
+        thoughtSignature: String? = nil
     ) {
         self.callID = callID
         self.tool = tool
         self.arguments = arguments
         self.result = result
         self.sourceNoteIDs = sourceNoteIDs
+        self.thoughtSignature = thoughtSignature
     }
 }

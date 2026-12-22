@@ -29,6 +29,7 @@ import { randomUUID } from "node:crypto";
 
 const DEFAULT_PROVIDER_URL = "https://api.groq.com/openai/v1/chat/completions";
 const DEFAULT_MODEL = "llama-3.3-70b-versatile";
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
 const FOLLOWUP_MAX_TOKENS = 400;
 const PROPOSAL_MAX_TOKENS = 800;
 const TEMPERATURE = 0.5;
@@ -41,6 +42,7 @@ const MAX_MESSAGE_CHARS = 2000;
 const MAX_TOOL_TRACES = 3;
 const MAX_TRACE_CHARS = 8000;
 const MAX_QUERY_CHARS = 120;
+const MAX_THOUGHT_SIGNATURE_CHARS = 2048;
 
 const JWKS_URL =
     "https://www.googleapis.com/robot/v1/metadata/jwk/securetoken@system.gserviceaccount.com";
@@ -102,6 +104,27 @@ const TOOL_SCHEMAS = [
                 required: ["limit"],
                 additionalProperties: false,
             },
+        },
+    },
+];
+
+const GEMINI_TOOL_DECLARATIONS = [
+    {
+        name: "practiceSummary",
+        description:
+            "The user's meditation practice over the last 30 days: session count, total minutes, current streak. Takes no arguments.",
+        parameters: { type: "object", properties: {} },
+    },
+    {
+        name: "findReflections",
+        description: "Finds the user's past saved reflections by words in their text.",
+        parameters: {
+            type: "object",
+            properties: {
+                query: { type: "string", maxLength: MAX_QUERY_CHARS },
+                limit: { type: "integer", minimum: 1, maximum: 3 },
+            },
+            required: ["limit"],
         },
     },
 ];
@@ -177,6 +200,143 @@ function systemContext(body: Record<string, unknown> | null, traces: string[]): 
     return `${SYSTEM_INSTRUCTIONS}\n\n${context.join("\n")}`;
 }
 
+// MARK: - Providers
+//
+// Groq (OpenAI-compatible chat completions) stays the default. Gemini is
+// opt-in via REFLECTION_PROVIDER=gemini and speaks the native
+// streamGenerateContent shape below; there is deliberately no silent
+// fallback between providers.
+
+type ReflectionProvider =
+    | { kind: "groq"; apiKey: string; url: string; model: string }
+    | { kind: "gemini"; apiKey: string; model: string };
+
+function reflectionProviderFromEnv(env: NodeJS.ProcessEnv = process.env): ReflectionProvider | null {
+    const kind = (env.REFLECTION_PROVIDER ?? "").trim().toLowerCase();
+    if (kind === "gemini") {
+        const apiKey = env.GEMINI_API_KEY || env.GOOGLE_API_KEY;
+        if (!apiKey) return null;
+        return { kind, apiKey, model: env.GEMINI_MODEL || env.REFLECTION_MODEL || DEFAULT_GEMINI_MODEL };
+    }
+    if (kind !== "" && kind !== "groq") return null;
+    const apiKey = env.GROQ_API_KEY;
+    if (!apiKey) return null;
+    return {
+        kind: "groq",
+        apiKey,
+        url: env.GROQ_URL || DEFAULT_PROVIDER_URL,
+        model: env.REFLECTION_MODEL || env.GROQ_MODEL || DEFAULT_MODEL,
+    };
+}
+
+function geminiStreamUrl(model: string): string {
+    return `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`;
+}
+
+function geminiPayload(
+    mode: "followUp" | "proposal",
+    messages: { role: string; content: string }[],
+    body: Record<string, unknown> | null,
+    traces: string[],
+    model: string,
+): Record<string, unknown> {
+    const nativeTraces = mode === "followUp";
+    return {
+        model,
+        systemInstruction: {
+            parts: [{ text: systemContext(body, nativeTraces ? [] : traces) }],
+        },
+        contents: geminiContents(messages, nativeTraces ? traces : []),
+        ...(nativeTraces ? { tools: [{ functionDeclarations: GEMINI_TOOL_DECLARATIONS }] } : {}),
+        generationConfig: {
+            temperature: TEMPERATURE,
+            maxOutputTokens: mode === "proposal" ? PROPOSAL_MAX_TOKENS : FOLLOWUP_MAX_TOKENS,
+        },
+    };
+}
+
+function geminiContents(
+    messages: { role: string; content: string }[],
+    traces: string[],
+): Record<string, unknown>[] {
+    const contents: Record<string, unknown>[] = messages.map((message) => ({
+        role: message.role === "assistant" ? "model" : "user",
+        parts: [{ text: message.content }],
+    }));
+    // A tool trace is a finished exchange: the model's call, then the user's
+    // function response carrying its result. Rebuilding both turns (instead
+    // of quoting the trace as text) is what stops Gemini re-issuing the
+    // same call after the app has already answered it.
+    for (const raw of traces) {
+        const pair = geminiToolPair(raw);
+        if (pair) contents.push(pair.call, pair.response);
+    }
+    return contents;
+}
+
+function geminiToolPair(
+    rawTrace: string,
+): { call: Record<string, unknown>; response: Record<string, unknown> } | null {
+    let trace: any;
+    try {
+        trace = JSON.parse(rawTrace);
+    } catch {
+        return null;
+    }
+    if (!trace || typeof trace !== "object" || Array.isArray(trace)) return null;
+    const name = trace.tool;
+    if (name !== "practiceSummary" && name !== "findReflections") return null;
+    const callPart: Record<string, unknown> = {
+        functionCall: { name, args: geminiCallArgs(name, trace.arguments) },
+    };
+    // Gemini 3-class models reject a replayed functionCall without its
+    // thought_signature (400). The client carries the opaque signature in
+    // the trace; it is never logged and never leaves this round-trip.
+    if (
+        typeof trace.thoughtSignature === "string" &&
+        trace.thoughtSignature.length > 0 &&
+        trace.thoughtSignature.length <= MAX_THOUGHT_SIGNATURE_CHARS
+    ) {
+        callPart.thoughtSignature = trace.thoughtSignature;
+    }
+    return {
+        call: {
+            role: "model",
+            parts: [callPart],
+        },
+        response: {
+            role: "user",
+            parts: [{ functionResponse: { name, response: geminiResponse(name, trace.result) } }],
+        },
+    };
+}
+
+function unwrapToolValue(name: string, value: unknown): unknown {
+    // The Swift traces wrap values by case name ({"findReflections": {...}});
+    // Gemini wants the bare arguments/result object.
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+        const record = value as Record<string, unknown>;
+        const keys = Object.keys(record);
+        if (keys.length === 1 && keys[0] === name) return record[name];
+    }
+    return value;
+}
+
+function geminiCallArgs(name: string, value: unknown): Record<string, unknown> {
+    if (name === "practiceSummary") return {};
+    return sanitizeArguments(name, JSON.stringify(unwrapToolValue(name, value) ?? {}));
+}
+
+function geminiResponse(name: string, result: unknown): Record<string, unknown> {
+    if (result === undefined || result === null) return { result: null };
+    const value = unwrapToolValue(name, result);
+    if (name === "findReflections" && Array.isArray(value)) return { reflections: value };
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+        return value as Record<string, unknown>;
+    }
+    return { result: value };
+}
+
 // MARK: - The endpoint
 
 /** The configured daily limit, or the default: only a whole number is honored. */
@@ -210,8 +370,8 @@ export function createReflectionHandler(deps: {
             res.status(503).json({ error: "quota_unavailable" });
             return;
         }
-        const apiKey = process.env.GROQ_API_KEY;
-        if (!apiKey) {
+        const provider = reflectionProviderFromEnv();
+        if (!provider) {
             res.status(503).json({ error: "provider_unavailable" });
             return;
         }
@@ -269,26 +429,40 @@ export function createReflectionHandler(deps: {
             });
         }
 
-        const payload = {
-            model: process.env.REFLECTION_MODEL || process.env.GROQ_MODEL || DEFAULT_MODEL,
-            messages: [
-                { role: "system", content: systemContext(body, traces) },
-                ...mappedMessages,
-            ],
-            temperature: TEMPERATURE,
-            max_tokens: mode === "proposal" ? PROPOSAL_MAX_TOKENS : FOLLOWUP_MAX_TOKENS,
-            stream: true,
-            ...(mode === "followUp" ? { tools: TOOL_SCHEMAS } : {}),
-        };
+        let payload: Record<string, unknown>;
+        let providerUrl: string;
+        let providerHeaders: Record<string, string>;
+        if (provider.kind === "gemini") {
+            payload = geminiPayload(mode, mappedMessages, body, traces, provider.model);
+            providerUrl = process.env.GEMINI_URL || geminiStreamUrl(provider.model);
+            providerHeaders = {
+                "Content-Type": "application/json",
+                "x-goog-api-key": provider.apiKey,
+            };
+        } else {
+            payload = {
+                model: provider.model,
+                messages: [
+                    { role: "system", content: systemContext(body, traces) },
+                    ...mappedMessages,
+                ],
+                temperature: TEMPERATURE,
+                max_tokens: mode === "proposal" ? PROPOSAL_MAX_TOKENS : FOLLOWUP_MAX_TOKENS,
+                stream: true,
+                ...(mode === "followUp" ? { tools: TOOL_SCHEMAS } : {}),
+            };
+            providerUrl = provider.url;
+            providerHeaders = {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${provider.apiKey}`,
+            };
+        }
 
         let upstream: Response;
         try {
-            upstream = await fetch(process.env.GROQ_URL || DEFAULT_PROVIDER_URL, {
+            upstream = await fetch(providerUrl, {
                 method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${apiKey}`,
-                },
+                headers: providerHeaders,
                 body: JSON.stringify(payload),
                 signal: AbortSignal.timeout(60_000),
             });
@@ -308,18 +482,18 @@ export function createReflectionHandler(deps: {
         res.status(200);
         res.setHeader("Content-Type", "text/event-stream");
         res.setHeader("Cache-Control", "no-cache");
-        await streamAppEvents(upstream, res);
+        await streamAppEvents(upstream, res, provider.kind);
     };
 }
 
 /** The provider's chat chunks, translated into the app's SSE events. */
-async function streamAppEvents(upstream: Response, res: any): Promise<void> {
+async function streamAppEvents(upstream: Response, res: any, providerKind: "groq" | "gemini" = "groq"): Promise<void> {
     const emit = (name: string, data: unknown): void => {
         res.write(`event: ${name}\ndata: ${JSON.stringify(data)}\n\n`);
     };
 
     let completionID = "";
-    let call: { id: string; name: string; arguments: string } | null = null;
+    let call: { id: string; name: string; arguments: string; thoughtSignature?: string } | null = null;
     let callIndex = -1;
     try {
         for await (const data of dataPayloads(upstream.body!)) {
@@ -331,6 +505,39 @@ async function streamAppEvents(upstream: Response, res: any): Promise<void> {
                 continue;
             }
             if (typeof chunk?.id === "string" && completionID === "") completionID = chunk.id;
+            if (typeof chunk?.responseId === "string" && completionID === "") completionID = chunk.responseId;
+            if (providerKind === "gemini") {
+                const geminiParts = Array.isArray(chunk?.candidates?.[0]?.content?.parts)
+                    ? chunk.candidates[0].content.parts
+                    : [];
+                for (const part of geminiParts) {
+                    // Thought text is the model's reasoning, never the reply.
+                    if (part?.thought === true) continue;
+                    if (!call && typeof part?.text === "string" && part.text.length > 0) {
+                        emit("text.delta", { text: part.text });
+                    }
+                    const functionCall = part?.functionCall;
+                    // One tool call per upstream response: the first wins, the
+                    // rest are dropped, and its request ends the response.
+                    // Gemini sends complete args objects (no string chunks).
+                    // Its thoughtSignature rides along in tool.request below
+                    // so the client can hand it back on the replayed call.
+                    if (!call && functionCall && typeof functionCall.name === "string") {
+                        call = {
+                            id: typeof functionCall.id === "string" ? functionCall.id : "",
+                            name: functionCall.name,
+                            arguments: JSON.stringify(functionCall.args ?? {}),
+                            thoughtSignature:
+                                typeof part?.thoughtSignature === "string" &&
+                                part.thoughtSignature.length > 0 &&
+                                part.thoughtSignature.length <= MAX_THOUGHT_SIGNATURE_CHARS
+                                    ? part.thoughtSignature
+                                    : undefined,
+                        };
+                    }
+                }
+                continue;
+            }
             const delta = chunk?.choices?.[0]?.delta;
             if (typeof delta?.content === "string" && delta.content.length > 0) {
                 emit("text.delta", { text: delta.content });
@@ -370,6 +577,10 @@ async function streamAppEvents(upstream: Response, res: any): Promise<void> {
             callID: call.id || `call_${randomUUID()}`,
             tool: call.name,
             arguments: sanitizeArguments(call.name, call.arguments),
+            // Gemini only: replaying this call without its thought_signature
+            // is a provider 400, so the signature round-trips through the
+            // client's trace. Groq responses carry none and emit no field.
+            ...(call.thoughtSignature ? { thoughtSignature: call.thoughtSignature } : {}),
         });
         // A tool request is terminal for the app: it ends the turn, so no
         // completed or done follows it.

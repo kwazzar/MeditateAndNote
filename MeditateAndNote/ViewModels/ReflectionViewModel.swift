@@ -377,7 +377,8 @@ final class ReflectionViewModel {
                             tool: toolRequest.tool,
                             arguments: toolRequest.arguments,
                             result: result,
-                            sourceNoteIDs: Self.sourceNoteIDs(in: result)
+                            sourceNoteIDs: Self.sourceNoteIDs(in: result),
+                            thoughtSignature: toolRequest.thoughtSignature
                         )
                         adopt(try await reflections.recordToolTrace(
                             conversationID: request.conversationID,

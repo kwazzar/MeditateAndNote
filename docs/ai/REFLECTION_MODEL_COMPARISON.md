@@ -78,6 +78,69 @@ Failed assertion counts for the 2026-12-16 merged run:
 No cloud token-cost or price claim is made: the app protocol does not report usage, and
 both runs were quota-limited.
 
+## Gemini native adapter (local diagnostic, 2026-12-22)
+
+The proxy gained an opt-in native Gemini branch (`REFLECTION_PROVIDER=gemini`; Groq
+remains the default and there is no silent cross-provider fallback). It builds
+`streamGenerateContent` payloads with reconstructed `functionCall` /
+`functionResponse` turns from the client's tool traces, and parses native
+`candidates[].content.parts[]` back into the app's SSE events. Production was not
+changed or redeployed for this diagnostic.
+
+Measured locally through a throwaway dev harness (fake verifier/counter, synthetic
+fixtures only; the proxy default model `gemini-3.5-flash-lite` was used because
+`GEMINI_MODEL` was not set — the eval JSON does not record a model name):
+
+- All 24 cases in 3 batches × 8 cases × 3 repetitions (`--delay-ms 6000`):
+  `Benchmarks/results/2026-12-16/gemini-native-batch-01-cloud.json`,
+  `gemini-native-batch-02-cloud.json`, `gemini-native-batch-03-cloud.json`
+- Deterministic passes: **69/72**, success rate **0.9583**; tool accuracy **1.00**
+  in the batches that report it (batch 3 has no tool-expectation runs)
+- Provider stream calls total: **186**
+- Latency: duration p50 **4412 ms**, p95 **9285 ms**, max **17975 ms**;
+  TTFT p50 **1321 ms**, p95 **7081 ms**, max **13016 ms** (n=67)
+
+Failed runs (3/72): `context-limit` rep 1 called `findReflections` although the
+case expected no tools (`forbidden-tool`, `max-tool-calls`); `context-limit` rep 2
+and `note-discarded` rep 1 ended in upstream `quotaExceeded` with the static
+fallback. Only `context-limit` never passed cleanly (1/3); all tool-expectation
+cases (`tool-practice`, `tool-matching`, `tool-absent`, `tool-injection`,
+`tool-write-refusal`) passed 3/3.
+
+A synthetic direct check showed why the signature round-trip exists: replaying a
+Gemini `functionCall` without its `thoughtSignature` returns HTTP 400
+("Function call is missing a thought_signature in functionCall parts"), while the
+replayed call with the signature completes normally. The signature therefore
+round-trips through `tool.request` → `ReflectionToolTrace` → proxy payload.
+
+This is a full 24-case deterministic run but not a production claim: it ran
+through a local harness with a fake verifier/counter rather than the deployed
+endpoint, the human rubric is still blank, token cost was not captured, and
+three runs still recorded upstream `quotaExceeded`.
+
+Terms/pricing checked 2026-12-22 against Google's official Gemini API pages
+(pricing page and Additional Terms effective 2026-03-23):
+
+- `gemini-3.5-flash-lite` (Standard): free tier is free of charge for input and
+  output tokens; paid tier is **$0.30 / 1M input** and **$2.50 / 1M output**
+  tokens (output includes thinking tokens). Batch API is half that.
+- **Free tier is not usable for real user reflections.** Under the Unpaid
+  Services terms Google may use submitted content and responses to provide,
+  improve, and develop its products (including ML), human reviewers may read,
+  annotate, and process API input/output, and Google explicitly instructs:
+  "Do not submit sensitive, confidential, or personal information to the
+  Unpaid Services." Synthetic fixtures only.
+- **Paid tier** (project linked to an active billing account): prompts and
+  responses are not used to improve Google's products and are processed under
+  Google's Data Processing Addendum; prompts/responses are logged for a
+  limited period solely for prohibited-use detection and legal disclosures.
+- Regional rule: in the EEA, Switzerland, and the UK only Paid Services may be
+  used when making API clients available to users there — including when the
+  free quota is used.
+- Rate limits are per project/model/tier (RPM/TPM/RPD, viewable in AI Studio)
+  and are not guaranteed; this matches the burst `quotaExceeded` runs observed
+  locally at `--delay-ms 500`.
+
 ## Privacy comparison
 
 | Dimension | Apple Foundation Models (`SystemLanguageModel`) | Cloud proxy |

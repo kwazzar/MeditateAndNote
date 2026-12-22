@@ -42,11 +42,20 @@ public struct ReflectionToolRequest: Codable, Hashable, Sendable {
     public let callID: String
     public let tool: ReflectionToolName
     public let arguments: ReflectionToolArguments
+    /// Opaque provider token (Gemini thought signature) that must be handed
+    /// back verbatim on the replayed call; nil for providers that need none.
+    public let thoughtSignature: String?
 
-    public init(callID: String, tool: ReflectionToolName, arguments: ReflectionToolArguments) {
+    public init(
+        callID: String,
+        tool: ReflectionToolName,
+        arguments: ReflectionToolArguments,
+        thoughtSignature: String? = nil
+    ) {
         self.callID = callID
         self.tool = tool
         self.arguments = arguments
+        self.thoughtSignature = thoughtSignature
     }
 }
 

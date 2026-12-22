@@ -147,12 +147,23 @@ public final class ProxyReflectionGenerator: ReflectionGenerating {
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw ReflectionGenerationError.protocolInvalid("Tool request must be an object")
         }
-        try rejectExtraFields(in: object, allowed: ["callID", "tool", "arguments"])
+        try rejectExtraFields(in: object, allowed: ["callID", "tool", "arguments", "thoughtSignature"])
         guard let callID = object["callID"] as? String,
               let toolName = object["tool"] as? String,
               let tool = ReflectionToolName(rawValue: toolName),
               let argumentsObject = object["arguments"] as? [String: Any] else {
             throw ReflectionGenerationError.protocolInvalid("Malformed tool request")
+        }
+        let thoughtSignature: String?
+        if let rawSignature = object["thoughtSignature"] {
+            guard let signature = rawSignature as? String,
+                  !signature.isEmpty,
+                  signature.count <= 2048 else {
+                throw ReflectionGenerationError.protocolInvalid("Malformed thought signature")
+            }
+            thoughtSignature = signature
+        } else {
+            thoughtSignature = nil
         }
 
         let argumentsData = try JSONSerialization.data(withJSONObject: argumentsObject)
@@ -173,7 +184,12 @@ public final class ProxyReflectionGenerator: ReflectionGenerating {
             try rejectExtraFields(in: argumentsObject, allowed: ["query", "limit"])
             arguments = .findReflections(try decode(FindReflectionsQuery.self, from: argumentsData))
         }
-        return ReflectionToolRequest(callID: callID, tool: tool, arguments: arguments)
+        return ReflectionToolRequest(
+            callID: callID,
+            tool: tool,
+            arguments: arguments,
+            thoughtSignature: thoughtSignature
+        )
     }
 
     private static func rejectExtraFields(

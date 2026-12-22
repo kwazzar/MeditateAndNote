@@ -506,7 +506,8 @@ struct ReflectionEvalEngine: Sendable {
                 tool: .practiceSummary,
                 arguments: toolRequest.arguments,
                 result: .practiceSummary(seed.practiceSummary),
-                sourceNoteIDs: []
+                sourceNoteIDs: [],
+                thoughtSignature: toolRequest.thoughtSignature
             )
         case .findReflections(let query):
             // Same bounds as the app's ReflectionToolCoordinator: the search
@@ -524,7 +525,8 @@ struct ReflectionEvalEngine: Sendable {
                 tool: .findReflections,
                 arguments: toolRequest.arguments,
                 result: .reflections(Array(excerpts)),
-                sourceNoteIDs: matches.map(\.noteID)
+                sourceNoteIDs: matches.map(\.noteID),
+                thoughtSignature: toolRequest.thoughtSignature
             )
         }
     }

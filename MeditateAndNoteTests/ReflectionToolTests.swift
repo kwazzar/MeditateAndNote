@@ -168,10 +168,11 @@ final class ReflectionToolTests: XCTestCase {
             sessionID: SessionID(),
             now: { Date(timeIntervalSince1970: 1_760_000_000) }
         )
-        let json = #"{"callID":"find-call","tool":"findReflections","arguments":{"query":"calm","limit":1}}"#
+        let json = #"{"callID":"find-call","tool":"findReflections","arguments":{"query":"calm","limit":1},"thoughtSignature":"opaque-signature"}"#
 
         let request = try ReflectionToolCoordinator.decodeRequest(from: Data(json.utf8))
         XCTAssertEqual(request.arguments, .findReflections(FindReflectionsQuery(query: "calm", limit: 1)))
+        XCTAssertEqual(request.thoughtSignature, "opaque-signature")
         let result = try await coordinator.execute(request)
 
         XCTAssertEqual(result, .reflections([ReflectionExcerpt(
@@ -211,6 +212,12 @@ final class ReflectionToolTests: XCTestCase {
         """, coordinator: coordinator)
         await assertProtocolInvalid("""
         {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":30},"extra":true}
+        """, coordinator: coordinator)
+        await assertProtocolInvalid("""
+        {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":30},"thoughtSignature":""}
+        """, coordinator: coordinator)
+        await assertProtocolInvalid("""
+        {"callID":"call","tool":"practiceSummary","arguments":{"daysBack":30},"thoughtSignature":42}
         """, coordinator: coordinator)
 
         do {

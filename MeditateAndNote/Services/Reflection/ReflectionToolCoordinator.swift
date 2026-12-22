@@ -56,12 +56,25 @@ public final class ReflectionToolCoordinator: ReflectionToolExecuting {
             guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw ReflectionGenerationError.protocolInvalid("Tool request must be an object")
             }
-            try rejectExtraFields(in: object, allowed: ["callID", "tool", "arguments"])
+            try rejectExtraFields(in: object, allowed: ["callID", "tool", "arguments", "thoughtSignature"])
             guard let callID = object["callID"] as? String,
                   let toolName = object["tool"] as? String,
                   let tool = ReflectionToolName(rawValue: toolName),
                   let argumentsObject = object["arguments"] as? [String: Any] else {
                 throw ReflectionGenerationError.protocolInvalid("Malformed tool request")
+            }
+            // Opaque provider token, bounded like every other wire field: it
+            // is carried into the trace and handed back on the replayed call.
+            let thoughtSignature: String?
+            if let rawSignature = object["thoughtSignature"] {
+                guard let signature = rawSignature as? String,
+                      !signature.isEmpty,
+                      signature.count <= 2048 else {
+                    throw ReflectionGenerationError.protocolInvalid("Malformed thought signature")
+                }
+                thoughtSignature = signature
+            } else {
+                thoughtSignature = nil
             }
 
             let argumentsData = try JSONSerialization.data(withJSONObject: argumentsObject)
@@ -83,7 +96,12 @@ public final class ReflectionToolCoordinator: ReflectionToolExecuting {
                 let query = try JSONDecoder().decode(FindReflectionsQuery.self, from: argumentsData)
                 arguments = .findReflections(query)
             }
-            return ReflectionToolRequest(callID: callID, tool: tool, arguments: arguments)
+            return ReflectionToolRequest(
+                callID: callID,
+                tool: tool,
+                arguments: arguments,
+                thoughtSignature: thoughtSignature
+            )
         } catch let error as ReflectionGenerationError {
             throw error
         } catch {

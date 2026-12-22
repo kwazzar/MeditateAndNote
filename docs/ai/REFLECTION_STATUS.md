@@ -69,6 +69,10 @@
   - upstream tool-call ID зберігається як app `callID`;
   - logs тільки scalar `count/limit`, без prompt/response/tool content;
   - harmless empty transcript і invalid roles відхиляються до upstream call.
+- [x] Opt-in Gemini native provider у тому самому proxy (`REFLECTION_PROVIDER=gemini`):
+  - native `streamGenerateContent` payload/SSE translation, без silent fallback у Groq і навпаки;
+  - tool traces реконструюються у `functionCall`/`functionResponse`; Gemini `thoughtSignature` їздить через `tool.request` → `ReflectionToolTrace` → replay;
+  - production default досі Groq; Gemini не задеплоєно.
 - [x] Provider key лишається тільки в server env/secrets, не в застосунку.
 - [x] `FirebaseAuthTokenProvider` використовує Firebase anonymous auth і `getIDToken()`.
 
@@ -118,6 +122,9 @@
 | iOS targeted після фікс-хвилі | 113/113 |
 | Server `cd server && npm test` | 21/21 |
 | Benchmark `swift test --package-path Benchmarks/ReflectionBenchmarkKit` | 20/20 |
+| Gemini adapter: server `npm test` | 24/24 |
+| Gemini adapter: targeted iOS Reflection tests (XcodeBuildMCP) | 42/42 |
+| Gemini native local diagnostic (24 cases × 3, 3 батчі) | 69/72 deterministic, tool accuracy 1.00 у tool-батчах |
 | Фінальний whole-branch review | With fixes → фікс-хвиля `09230f3` |
 | Scoped re-review фікс-хвилі | All findings addressed, no new Critical/Important breakage |
 
@@ -127,7 +134,7 @@
 
 - [ ] **Live cloud eval не виконано.** У середовищі виконання не було `REFLECTION_ENDPOINT` і `FIREBASE_ID_TOKEN`, тому cloud quality/latency/cost не виміряні.
 - [ ] **Production deploy не верифіковано.** Код proxy є в репо, але фактичний Vercel deployment, Firebase project і Groq credentials поза репозиторієм.
-- [ ] **Provider retention / `store=false` terms не captured.** Потрібно перевірити поточні Groq terms перед публічним deploy і записати в comparison doc.
+- [ ] **Provider retention / `store=false` terms не captured для Groq.** Для Gemini terms перевірено 2026-12-22: free tier забороняє по суті personal reflection content (Google може використовувати контент для покращення продуктів, можливий human review), для production потрібен Paid tier. Groq terms досі треба перевірити перед публічним deploy.
 - [ ] **Human rubric не заповнено.** `rubric.csv` порожній; deterministic success rate не є людською оцінкою якості.
 - [ ] **Фізичний iPhone AFM не виміряно.** Є лише Mac M4 comparative run і Simulator functional check.
 - [ ] **AFM quality низька на виміряному harness:** success rate `0.0972`, tool accuracy `0.00`. Це не apples-to-apples model-only порівняння через acknowledgment замість app-side tool execution в AFM session.
@@ -188,6 +195,7 @@
   - `FIREBASE_PROJECT_ID` — обовʼязково для verifier;
   - `KV_REST_API_URL` + `KV_REST_API_TOKEN` або `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`;
   - опційно `REFLECTION_MODEL` або `GROQ_MODEL`;
+  - тільки для свідомого Gemini-in-prod перемикання на **Paid** Gemini project: `REFLECTION_PROVIDER=gemini` + `GEMINI_API_KEY` (+ опційно `GEMINI_MODEL`/`GEMINI_URL`). Default — Groq, fallback між провайдерами немає. Free Gemini tier — лише synthetic eval, не user reflections;
   - опційно `REFLECTION_DAILY_LIMIT` (default 20; тільки ціле `>= 0`, `0` вимикає ліміт);
   - опційно `GROQ_URL`.
 - [ ] У Firebase Console увімкнути **Anonymous** sign-in для того самого проєкту, що в iOS/Android `GoogleService-Info.plist`.
@@ -229,6 +237,8 @@ swift run reflection-eval \
 ## 4. Ризики / не перевірено
 
 - Live cloud quality/latency/cost не виміряні через відсутність секретів у середовищі виконання.
+- Gemini native прогнано локально на всіх 24 кейсах (69/72 deterministic), але це local harness, а не production endpoint; human rubric лишається відкритим, production не перемкнено.
+- Gemini free tier непридатний для реальних рефлексій за terms (Unpaid Services: контент може використовуватися для покращення продуктів, можливий human review). Production на Gemini можливий лише на Paid tier; Groq retention досі не перевірено.
 - Deployed Vercel/Firebase/Groq конфігурація не верифікована з коду.
 - Фізичний iPhone AFM performance/thermals/battery не виміряні.
 - Android поведінка в цій гілці не реалізована.

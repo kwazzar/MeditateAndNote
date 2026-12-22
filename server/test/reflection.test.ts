@@ -76,7 +76,7 @@ function stubUpstream(respond: (url: string) => Response): { calls: any[] } {
     const calls: any[] = [];
     globalThis.fetch = (async (url: any, init: any) => {
         const target = String(url);
-        if (target.includes("googleapis")) return respond(target);
+        if (target.includes("/robot/v1/metadata/jwk/")) return respond(target);
         calls.push({ url: target, init });
         return respond(target);
     }) as typeof fetch;
@@ -134,6 +134,20 @@ const SSE_TOOL_FLOW = [
     'data: {"id":"chatcmpl-t","choices":[{"delta":{},"finish_reason":"tool_calls"}]}',
     "",
     "data: [DONE]",
+    "",
+].join("\n");
+
+const GEMINI_SSE_TEXT_FLOW = [
+    'data: {"responseId":"gemini-1","candidates":[{"content":{"parts":[{"text":"You ","thought":false},{"text":"hidden reasoning","thought":true}]}}]}',
+    "",
+    'data: {"responseId":"gemini-1","candidates":[{"content":{"parts":[{"text":"settled slowly."}]},"finishReason":"STOP"}]}',
+    "",
+].join("\n");
+
+const GEMINI_SSE_TOOL_FLOW = [
+    'data: {"responseId":"gemini-t","candidates":[{"content":{"parts":[{"functionCall":{"name":"findReflections","args":{"query":"river","limit":9}},"thoughtSignature":"opaque-signature"}]}}]}',
+    "",
+    'data: {"responseId":"gemini-t","candidates":[{"content":{"parts":[{"functionCall":{"name":"practiceSummary","args":{}}}]},"finishReason":"STOP"}]}',
     "",
 ].join("\n");
 
@@ -526,6 +540,173 @@ test("reflection streams app events and one tool request ends the response", asy
         await handler(reflectionRequest(), broken);
         assert.equal(broken.statusCode, 502);
         assert.equal(JSON.parse(broken.body).error, "provider_unavailable");
+    } finally {
+        restoreEnv(saved);
+    }
+});
+
+test("gemini provider builds native contents and reconstructs tool traces", async () => {
+    const saved = setEnv({
+        REFLECTION_PROVIDER: "gemini",
+        GEMINI_API_KEY: "gemini-key",
+        GOOGLE_API_KEY: undefined,
+        GEMINI_MODEL: "gemini-test-model",
+        GROQ_API_KEY: undefined,
+        REFLECTION_MODEL: undefined,
+        GROQ_MODEL: undefined,
+    });
+    try {
+        const upstream = stubUpstream(() => sseResponse(GEMINI_SSE_TEXT_FLOW));
+        const handler = createReflectionHandler(deps());
+        // The shape the Swift client actually sends: enum-wrapped arguments
+        // and result, not the trimmed objects the tool schemas declare.
+        const trace = {
+            callID: "c1",
+            tool: "findReflections",
+            arguments: { findReflections: { query: "river-bank-secret", limit: 9 } },
+            result: {
+                reflections: [
+                    { noteID: { rawValue: "N1" }, title: "Bank", date: 777600000, text: "the river bank" },
+                ],
+            },
+            sourceNoteIDs: [{ rawValue: "N1" }],
+            thoughtSignature: "opaque-signature",
+        };
+
+        const followUp = fakeRes();
+        await handler(reflectionRequest({ toolTraces: [trace] }), followUp);
+        assert.equal(followUp.statusCode, 200);
+        assert.equal(upstream.calls.length, 1);
+        assert.match(
+            upstream.calls[0].url,
+            /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/gemini-test-model:streamGenerateContent\?alt=sse$/,
+        );
+        assert.equal(upstream.calls[0].init.headers["x-goog-api-key"], "gemini-key");
+        assert.equal(upstream.calls[0].init.headers.Authorization, undefined);
+
+        const sent = JSON.parse(upstream.calls[0].init.body);
+        assert.equal(sent.model, "gemini-test-model");
+        assert.equal(sent.generationConfig.temperature, 0.5);
+        assert.equal(sent.generationConfig.maxOutputTokens, 400);
+        assert.match(sent.systemInstruction.parts[0].text, /one question at a time/);
+        assert.ok(
+            !sent.systemInstruction.parts[0].text.includes("river-bank-secret"),
+            "native traces must not be quoted into the system instruction",
+        );
+        assert.deepEqual(
+            sent.tools[0].functionDeclarations.map((d: any) => d.name),
+            ["practiceSummary", "findReflections"],
+        );
+        assert.equal(sent.tools[0].functionDeclarations[1].parameters.properties.limit.maximum, 3);
+        assert.deepEqual(
+            sent.contents.map((c: any) => c.role),
+            ["model", "user", "model", "user"],
+            "assistant maps to model, then the reconstructed call/response folds",
+        );
+        assert.deepEqual(sent.contents[2].parts[0].functionCall, {
+            name: "findReflections",
+            args: { query: "river-bank-secret", limit: 3 },
+        });
+        assert.equal(
+            sent.contents[2].parts[0].thoughtSignature,
+            "opaque-signature",
+            "the trace carries the signature back onto the replayed call",
+        );
+        assert.deepEqual(sent.contents[3].parts[0].functionResponse, {
+            name: "findReflections",
+            response: {
+                reflections: [
+                    { noteID: { rawValue: "N1" }, title: "Bank", date: 777600000, text: "the river bank" },
+                ],
+            },
+        });
+
+        await handler(
+            reflectionRequest({
+                mode: "proposal",
+                messages: [
+                    { role: "assistant", text: "How do you feel after this practice?" },
+                    { role: "user", text: "Quiet, in a good way" },
+                    { role: "assistant", text: "What stood out most?" },
+                ],
+            }),
+            fakeRes(),
+        );
+        const proposalSent = JSON.parse(upstream.calls[1].init.body);
+        assert.equal(proposalSent.generationConfig.maxOutputTokens, 800);
+        assert.equal(proposalSent.tools, undefined, "a proposal gets no tool declarations");
+        const last = proposalSent.contents.at(-1);
+        assert.equal(last.role, "user");
+        assert.match(last.parts[0].text, /draft the note now/i);
+    } finally {
+        restoreEnv(saved);
+    }
+});
+
+test("gemini provider streams text and tool requests in app events", async () => {
+    const saved = setEnv({
+        REFLECTION_PROVIDER: "gemini",
+        GEMINI_API_KEY: "gemini-key",
+        GOOGLE_API_KEY: undefined,
+        GEMINI_MODEL: "gemini-test-model",
+        GROQ_API_KEY: undefined,
+    });
+    try {
+        const handler = createReflectionHandler(deps());
+
+        const textRes = fakeRes();
+        stubUpstream(() => sseResponse(GEMINI_SSE_TEXT_FLOW));
+        await handler(reflectionRequest(), textRes);
+        assert.equal(textRes.statusCode, 200);
+        assert.deepEqual(sseEvents(textRes.chunks.join("")), [
+            { name: "text.delta", data: { text: "You " } },
+            { name: "text.delta", data: { text: "settled slowly." } },
+            { name: "completed", data: { callID: "gemini-1" } },
+            { name: "done", data: {} },
+        ]);
+
+        const toolRes = fakeRes();
+        stubUpstream(() => sseResponse(GEMINI_SSE_TOOL_FLOW));
+        await handler(reflectionRequest(), toolRes);
+        const toolEvents = sseEvents(toolRes.chunks.join(""));
+        assert.equal(toolEvents.length, 1, "the first native tool call ends the response");
+        assert.equal(toolEvents[0].name, "tool.request");
+        assert.equal(toolEvents[0].data.tool, "findReflections");
+        assert.deepEqual(toolEvents[0].data.arguments, { query: "river", limit: 3 });
+        assert.match(toolEvents[0].data.callID, /^call_[0-9a-f-]{36}$/);
+        assert.equal(toolEvents[0].data.thoughtSignature, "opaque-signature");
+        assert.deepEqual(
+            Object.keys(toolEvents[0].data).sort(),
+            ["arguments", "callID", "thoughtSignature", "tool"],
+            "the signature round-trips in tool.request so the replay is accepted",
+        );
+    } finally {
+        restoreEnv(saved);
+    }
+});
+
+test("gemini provider fails closed without its key or with an unknown provider", async () => {
+    const saved = setEnv({
+        REFLECTION_PROVIDER: "gemini",
+        GEMINI_API_KEY: undefined,
+        GOOGLE_API_KEY: undefined,
+        GROQ_API_KEY: "groq-key-must-not-fallback",
+    });
+    try {
+        const upstream = stubUpstream(() => sseResponse(GEMINI_SSE_TEXT_FLOW));
+        const handler = createReflectionHandler(deps());
+
+        const missingKey = fakeRes();
+        await handler(reflectionRequest(), missingKey);
+        assert.equal(missingKey.statusCode, 503);
+        assert.equal(JSON.parse(missingKey.body).error, "provider_unavailable");
+
+        process.env.REFLECTION_PROVIDER = "openai";
+        const unknown = fakeRes();
+        await handler(reflectionRequest(), unknown);
+        assert.equal(unknown.statusCode, 503);
+        assert.equal(unknown.body, missingKey.body, "an unknown provider never falls back to Groq");
+        assert.equal(upstream.calls.length, 0);
     } finally {
         restoreEnv(saved);
     }
