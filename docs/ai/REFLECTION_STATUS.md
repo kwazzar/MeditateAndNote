@@ -74,6 +74,7 @@
   - tool traces реконструюються у `functionCall`/`functionResponse`; Gemini `thoughtSignature` їздить через `tool.request` → `ReflectionToolTrace` → replay;
   - production default досі Groq; Gemini не задеплоєно.
 - [x] Provider key лишається тільки в server env/secrets, не в застосунку.
+- [x] Останній proxy задеплоєно в production 2026-12-23: Groq default (без `REFLECTION_PROVIDER` у prod env), `REFLECTION_DAILY_LIMIT=10` для закритої beta; smoke — unauth 401, auth synthetic followUp → `completed/done`.
 - [x] `FirebaseAuthTokenProvider` використовує Firebase anonymous auth і `getIDToken()`.
 
 ### Safety / privacy
@@ -126,6 +127,7 @@
 | Gemini adapter: targeted iOS Reflection tests (XcodeBuildMCP) | 42/42 |
 | Gemini native local diagnostic (24 cases × 3, 3 батчі) | 69/72 deterministic, tool accuracy 1.00 у tool-батчах |
 | Gemini staging preview (deployed, real Firebase auth, eval subset × 3) | 12/12 deterministic, tool accuracy 1.00 |
+| Production deploy smoke 2026-12-23 (Groq default, limit 10) | unauth 401; auth synthetic → completed/done |
 | Фінальний whole-branch review | With fixes → фікс-хвиля `09230f3` |
 | Scoped re-review фікс-хвилі | All findings addressed, no new Critical/Important breakage |
 
@@ -134,7 +136,7 @@
 ### Блокери перед публічним релізом
 
 - [ ] **Live cloud eval не виконано.** У середовищі виконання не було `REFLECTION_ENDPOINT` і `FIREBASE_ID_TOKEN`, тому cloud quality/latency/cost не виміряні.
-- [ ] **Production deploy не верифіковано.** Код proxy є в репо, але фактичний Vercel deployment, Firebase project і Groq credentials поза репозиторієм.
+- [ ] **Production deploy останнього коду верифіковано (2026-12-23), але ручні prod-кроки лишаються:** увімкнути/підтвердити Zero Data Retention у Groq Console → Settings → Data Controls і стежити за спільною квотою 100 RPD при зростанні beta.
 - [ ] **Groq data terms підтверджені частково (2026-12-22, official “Your Data”):** inference customer data не ретейниться за замовчуванням, але можливі reliability/abuse логи до 30 днів, якщо не ввімкнути Zero Data Retention в Console → Settings → Data Controls. Для closed beta на ~5 користувачів цього достатньо за умови увімкненого ZDR; публічний реліз потребує фінальної перевірки тарифу/лімітів. Для Gemini terms перевірено: free tier непридатний для personal reflection content, для production потрібен Paid tier.
 - [ ] **Human rubric не заповнено.** `rubric.csv` порожній; deterministic success rate не є людською оцінкою якості.
 - [ ] **Фізичний iPhone AFM не виміряно.** Є лише Mac M4 comparative run і Simulator functional check.
