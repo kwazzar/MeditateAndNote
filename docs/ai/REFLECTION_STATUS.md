@@ -135,7 +135,7 @@
 
 - [ ] **Live cloud eval не виконано.** У середовищі виконання не було `REFLECTION_ENDPOINT` і `FIREBASE_ID_TOKEN`, тому cloud quality/latency/cost не виміряні.
 - [ ] **Production deploy не верифіковано.** Код proxy є в репо, але фактичний Vercel deployment, Firebase project і Groq credentials поза репозиторієм.
-- [ ] **Provider retention / `store=false` terms не captured для Groq.** Для Gemini terms перевірено 2026-12-22: free tier забороняє по суті personal reflection content (Google може використовувати контент для покращення продуктів, можливий human review), для production потрібен Paid tier. Groq terms досі треба перевірити перед публічним deploy.
+- [ ] **Groq data terms підтверджені частково (2026-12-22, official “Your Data”):** inference customer data не ретейниться за замовчуванням, але можливі reliability/abuse логи до 30 днів, якщо не ввімкнути Zero Data Retention в Console → Settings → Data Controls. Для closed beta на ~5 користувачів цього достатньо за умови увімкненого ZDR; публічний реліз потребує фінальної перевірки тарифу/лімітів. Для Gemini terms перевірено: free tier непридатний для personal reflection content, для production потрібен Paid tier.
 - [ ] **Human rubric не заповнено.** `rubric.csv` порожній; deterministic success rate не є людською оцінкою якості.
 - [ ] **Фізичний iPhone AFM не виміряно.** Є лише Mac M4 comparative run і Simulator functional check.
 - [ ] **AFM quality низька на виміряному harness:** success rate `0.0972`, tool accuracy `0.00`. Це не apples-to-apples model-only порівняння через acknowledgment замість app-side tool execution в AFM session.
@@ -197,7 +197,7 @@
   - `KV_REST_API_URL` + `KV_REST_API_TOKEN` або `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`;
   - опційно `REFLECTION_MODEL` або `GROQ_MODEL`;
   - тільки для свідомого Gemini-in-prod перемикання на **Paid** Gemini project: `REFLECTION_PROVIDER=gemini` + `GEMINI_API_KEY` (+ опційно `GEMINI_MODEL`/`GEMINI_URL`). Default — Groq, fallback між провайдерами немає. Free Gemini tier — лише synthetic eval, не user reflections;
-  - опційно `REFLECTION_DAILY_LIMIT` (default 20; тільки ціле `>= 0`, `0` вимикає ліміт);
+  - опційно `REFLECTION_DAILY_LIMIT` (default 20 provider streams/день на юзера; тільки ціле `>= 0`, `0` вимикає ліміт; для Groq-free beta на ~5 юзерів ставити ~10, щоб не спалити спільні 100 RPD);
   - опційно `GROQ_URL`.
 - [ ] У Firebase Console увімкнути **Anonymous** sign-in для того самого проєкту, що в iOS/Android `GoogleService-Info.plist`.
 - [ ] Переконатися, що deployed endpoint доступний на `https://meditate-and-note-ai.vercel.app/api/reflection` або оновити `REFLECTION_ENDPOINT` у `MeditateAndNote/Config/*.xcconfig` через gitignored local override для debug / committed default для release.
@@ -239,7 +239,8 @@ swift run reflection-eval \
 
 - Live cloud quality/latency/cost не виміряні через відсутність секретів у середовищі виконання.
 - Gemini native прогнано локально на всіх 24 кейсах (69/72 deterministic) і точково на staging preview через задеплоєний ендпоінт (12/12); human rubric лишається відкритим, production не перемкнено (preview env лише).
-- Gemini free tier непридатний для реальних рефлексій за terms (Unpaid Services: контент може використовуватися для покращення продуктів, можливий human review). Production на Gemini можливий лише на Paid tier; Groq retention досі не перевірено.
+- Gemini free tier непридатний для реальних рефлексій за terms (Unpaid Services: контент може використовуватися для покращення продуктів, можливий human review). Production на Gemini можливий лише на Paid tier.
+- Groq free для closed beta на ~5 юзерів: ~50 викликів/день проти ліміту 100 RPD/model — життєздатне, якщо ZDR увімкнено в Data Controls, eval не крутиться на тому самому ключі, а proxy `REFLECTION_DAILY_LIMIT` для beta занижено (~10), бо лічильник рахує provider streams, не завершені рефлексії.
 - Deployed Vercel/Firebase/Groq конфігурація не верифікована з коду.
 - Фізичний iPhone AFM performance/thermals/battery не виміряні.
 - Android поведінка в цій гілці не реалізована.

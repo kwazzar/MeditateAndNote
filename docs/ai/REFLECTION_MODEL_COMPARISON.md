@@ -65,6 +65,29 @@ proxy's per-subject cap. Batch 1 (quality + first tool cases) was mostly clean e
 real `tool-matching` failures; from `context-relaunch` onward most failures are quota,
 so those 0/3 case scores are not trustworthy quality signals.
 
+Closed-beta sizing (checked 2026-12-22 against Groq's official rate-limit and
+"Your Data" docs): the current model `openai/gpt-oss-120b` free limits are
+**10 RPM / 100 RPD / 8K TPM / 200K TPD at organization level**. That quota only
+broke because the same key also ran evals (~250 calls). For a closed beta of
+~5 users doing ~2 reflections/day at ~5 provider calls per reflection, expected
+load is ~50 calls/day — inside 100 RPD, but with little headroom: the worst
+case (tool continuation on every follow-up) is ~7 calls/reflection, and the
+proxy counter increments per provider stream, so a beta deploy should also
+lower `REFLECTION_DAILY_LIMIT` (e.g. ~10 ≈ 2 reflections/user/day) to protect
+the shared quota. Moving eval to Gemini (synthetic fixtures only) keeps the
+Groq production quota untouched. The docs' rate-limit table currently lists no
+chat model above 100 RPD on the free plan, so do not plan around a 1000-RPD
+model without rechecking the account's Limits page.
+
+Groq data terms (official "Your Data" page): usage metadata is always retained
+but never contains customer inputs/outputs; inference customer data is **not
+retained by default**, except temporary reliability/abuse-monitoring logs
+(retained up to 30 days) unless the organization opts out / enables **Zero Data
+Retention** in Console → Settings → Data Controls (available to all customers).
+Retained customer data sits in GCP buckets in the US. So a closed beta on Groq
+free is defensible only with ZDR explicitly enabled (or the reliability-log
+opt-out confirmed) — “ZDR by default” is not literally accurate.
+
 Failed assertion counts for the 2026-12-16 merged run:
 
 | Failed assertion | Runs |
