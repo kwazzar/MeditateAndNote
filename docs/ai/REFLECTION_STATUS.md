@@ -136,7 +136,7 @@
 ### Блокери перед публічним релізом
 
 - [ ] **Live cloud eval не виконано.** У середовищі виконання не було `REFLECTION_ENDPOINT` і `FIREBASE_ID_TOKEN`, тому cloud quality/latency/cost не виміряні.
-- [ ] **Production deploy останнього коду верифіковано (2026-12-23), але ручні prod-кроки лишаються:** увімкнути/підтвердити Zero Data Retention у Groq Console → Settings → Data Controls і стежити за спільною квотою 100 RPD при зростанні beta.
+- [x] **Production deploy останнього коду верифіковано (2026-12-23).** Zero Data Retention у Groq Console → Settings → Data Controls увімкнено (Global ZDR Enabled, підтверджено скріншотом 2026-12-23); лишається лише стежити за спільною квотою 100 RPD при зростанні beta.
 - [ ] **Groq data terms підтверджені частково (2026-12-22, official “Your Data”):** inference customer data не ретейниться за замовчуванням, але можливі reliability/abuse логи до 30 днів, якщо не ввімкнути Zero Data Retention в Console → Settings → Data Controls. Для closed beta на ~5 користувачів цього достатньо за умови увімкненого ZDR; публічний реліз потребує фінальної перевірки тарифу/лімітів. Для Gemini terms перевірено: free tier непридатний для personal reflection content, для production потрібен Paid tier.
 - [ ] **Human rubric не заповнено.** `rubric.csv` порожній; deterministic success rate не є людською оцінкою якості.
 - [ ] **Фізичний iPhone AFM не виміряно.** Є лише Mac M4 comparative run і Simulator functional check.
@@ -242,7 +242,7 @@ swift run reflection-eval \
 - Live cloud quality/latency/cost не виміряні через відсутність секретів у середовищі виконання.
 - Gemini native прогнано локально на всіх 24 кейсах (69/72 deterministic) і точково на staging preview через задеплоєний ендпоінт (12/12); human rubric лишається відкритим, production не перемкнено (preview env лише).
 - Gemini free tier непридатний для реальних рефлексій за terms (Unpaid Services: контент може використовуватися для покращення продуктів, можливий human review). Production на Gemini можливий лише на Paid tier.
-- Groq free для closed beta на ~5 юзерів: ~50 викликів/день проти ліміту 100 RPD/model — життєздатне, якщо ZDR увімкнено в Data Controls, eval не крутиться на тому самому ключі, а proxy `REFLECTION_DAILY_LIMIT` для beta занижено (~10), бо лічильник рахує provider streams, не завершені рефлексії.
+- Groq free для closed beta на ~5 юзерів: ~50 викликів/день проти ліміту 100 RPD/model — життєздатне за умов увімкненого ZDR (підтверджено 2026-12-23), eval не крутиться на тому самому ключі, а proxy `REFLECTION_DAILY_LIMIT` для beta занижено (~10), бо лічильник рахує provider streams, не завершені рефлексії.
 - Deployed Vercel/Firebase/Groq конфігурація не верифікована з коду.
 - Фізичний iPhone AFM performance/thermals/battery не виміряні.
 - Android поведінка в цій гілці не реалізована.

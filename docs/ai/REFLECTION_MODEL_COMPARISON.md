@@ -83,7 +83,8 @@ Groq data terms (official "Your Data" page): usage metadata is always retained
 but never contains customer inputs/outputs; inference customer data is **not
 retained by default**, except temporary reliability/abuse-monitoring logs
 (retained up to 30 days) unless the organization opts out / enables **Zero Data
-Retention** in Console → Settings → Data Controls (available to all customers).
+Retention** in Console → Settings → Data Controls (available to all customers;
+enabled for this organization on 2026-12-23, Global ZDR on).
 Retained customer data sits in GCP buckets in the US. So a closed beta on Groq
 free is defensible only with ZDR explicitly enabled (or the reliability-log
 opt-out confirmed) — “ZDR by default” is not literally accurate.
