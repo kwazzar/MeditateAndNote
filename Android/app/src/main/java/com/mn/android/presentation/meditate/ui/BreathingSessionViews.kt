@@ -28,6 +28,7 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Air
@@ -54,7 +55,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
@@ -68,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.coroutineScope
@@ -96,15 +100,21 @@ internal fun DurationSheet(
     // full-width Start button, on a `CustomTopRoundedShape` dome.
     val landscape = LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    // iOS proportions: 72 pt of empty space above a 150 pt wheel, the selected
-    // row in the middle of the wheel. The landscape sheet is shorter — the
-    // screen is.
-    val topSpace = if (landscape) 24.dp else 72.dp
-    val pickerHeight = if (landscape) 120.dp else 150.dp
-    // iOS puts the dome's shoulders 140 pt below the sheet's top and the
-    // selected row 147 pt below it — the pill therefore always sits on the
-    // slab, never on its edge.
-    val shoulder = topSpace + pickerHeight / 2 - 7.dp
+    // Portrait: iOS proportions — 72 pt above a 150 pt wheel, the selected row
+    // in the middle of the wheel, dome shoulders 7 pt above the selected
+    // centre so the pill sits on the slab. Landscape cannot stack that way
+    // (the shoulder would cut through the rows), so it uses a two-pane row
+    // with the shoulder above all the content instead.
+    val topSpace = 72.dp
+    val pickerHeight = 150.dp
+    val rowHeight = 32.dp
+    val selectedIndex = meditationDurations.indexOf(selected).coerceAtLeast(0)
+    val pickerOffset by animateDpAsState(
+        targetValue = (pickerHeight - rowHeight) / 2 - rowHeight * selectedIndex,
+        animationSpec = tween(220),
+        label = "durationPickerOffset",
+    )
+    val shoulder = if (landscape) 16.dp else topSpace + pickerHeight / 2 - 7.dp
     val domeColor = MnTheme.toolbarBackground
 
     // The half-expanded anchor would clip the sheet in landscape: the content
@@ -137,72 +147,134 @@ internal fun DurationSheet(
                     val content = this
                     clipPath(path) { content.drawContent() }
                 },
+            contentAlignment = Alignment.TopCenter,
         ) {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Spacer(Modifier.height(topSpace))
-                // The wheel: the selected row in its middle, the other two
-                // above and below it.
-                Box(
+            if (landscape) {
+                // Two panes: every duration on the left, title + Start on the
+                // right. The shoulder sits above the content, so the dome
+                // clip never cuts a row.
+                Row(
                     Modifier
+                        .widthIn(max = 720.dp)
                         .fillMaxWidth()
-                        .height(pickerHeight),
-                    contentAlignment = Alignment.Center,
+                        .padding(horizontal = 24.dp, vertical = 24.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        meditationDurations.forEach { d ->
-                            val mins = durationMinutes(d)
-                            val isSelected = d == selected
-                            // iOS wheel picker: the centre row is larger and
-                            // brighter, the selection pill sits behind it.
-                            Box(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp)
-                                    .height(32.dp)
-                                    .clickable { onSelected(d) }
-                                    .background(
-                                        if (isSelected) MnTheme.divider else Color.Transparent,
-                                        RoundedCornerShape(16.dp),
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    pluralStringResource(R.plurals.minutes, mins, mins),
-                                    color = if (isSelected) MnTheme.textPrimary else MnTheme.textSecondary,
-                                    fontSize = if (isSelected) 22.sp else 18.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    textAlign = TextAlign.Center,
+                    Column(
+                        Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        meditationDurations.forEach { duration ->
+                            DurationOptionRow(
+                                duration = duration,
+                                isSelected = duration == selected,
+                                onSelected = onSelected,
+                                height = 36.dp,
+                            )
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.select_duration),
+                            color = MnTheme.textPrimary,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        Button(
+                            onClick = onStart,
+                            colors = ButtonDefaults.buttonColors(containerColor = MnTheme.accentButton),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text(stringResource(R.string.start_meditation), color = MnTheme.buttonText, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Spacer(Modifier.height(topSpace))
+                    // The wheel: three rows visible, centred on the selected
+                    // one; the rest slide in as the selection moves.
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(pickerHeight)
+                            .clipToBounds(),
+                        contentAlignment = Alignment.TopCenter,
+                    ) {
+                        Column(Modifier.offset(y = pickerOffset)) {
+                            meditationDurations.forEach { duration ->
+                                DurationOptionRow(
+                                    duration = duration,
+                                    isSelected = duration == selected,
+                                    onSelected = onSelected,
+                                    height = rowHeight,
                                 )
                             }
                         }
                     }
+                    Spacer(Modifier.height(25.dp))
+                    Text(
+                        stringResource(R.string.select_duration),
+                        color = MnTheme.textPrimary,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    Spacer(Modifier.height(25.dp))
+                    Button(
+                        onClick = onStart,
+                        colors = ButtonDefaults.buttonColors(containerColor = MnTheme.accentButton),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .height(50.dp),
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
+                        Text(stringResource(R.string.start_meditation), color = MnTheme.buttonText, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.height(32.dp))
                 }
-                Spacer(Modifier.height(25.dp))
-                Text(
-                    stringResource(R.string.select_duration),
-                    color = MnTheme.textPrimary,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                )
-                Spacer(Modifier.height(25.dp))
-                Button(
-                    onClick = onStart,
-                    colors = ButtonDefaults.buttonColors(containerColor = MnTheme.accentButton),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .height(50.dp),
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Text(stringResource(R.string.start_meditation), color = MnTheme.buttonText, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(32.dp))
             }
         }
+    }
+}
+
+/** One tappable duration row: the centre row is larger and brighter, with
+ *  the selection pill behind it (iOS wheel picker). */
+@Composable
+private fun DurationOptionRow(
+    duration: MeditationDuration,
+    isSelected: Boolean,
+    onSelected: (MeditationDuration) -> Unit,
+    height: Dp,
+) {
+    val mins = durationMinutes(duration)
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clickable { onSelected(duration) }
+            .background(
+                if (isSelected) MnTheme.divider else Color.Transparent,
+                RoundedCornerShape(50),
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            pluralStringResource(R.plurals.minutes, mins, mins),
+            color = if (isSelected) MnTheme.textPrimary else MnTheme.textSecondary,
+            fontSize = if (isSelected) 22.sp else 18.sp,
+            fontWeight = FontWeight.Normal,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

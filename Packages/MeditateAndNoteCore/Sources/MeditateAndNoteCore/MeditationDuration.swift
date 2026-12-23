@@ -19,6 +19,8 @@ public enum MeditationDuration: TimeInterval, CaseIterable, Identifiable, Sendab
     case oneMin = 60
     case threeMin = 180
     case fiveMin = 300
+    case tenMin = 600
+    case twentyMin = 1200
 
     public var id: TimeInterval { rawValue }
 }
