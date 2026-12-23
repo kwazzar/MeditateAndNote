@@ -8,4 +8,7 @@ interface MeditationRepository {
 
     /** Records a completed meditation session. */
     suspend fun recordSession(session: CompletedSession): Result<Unit>
+
+    /** Records a completed session and answers with its persisted identity. */
+    suspend fun recordSessionReturning(session: CompletedSession): Result<RecordedSession>
 }

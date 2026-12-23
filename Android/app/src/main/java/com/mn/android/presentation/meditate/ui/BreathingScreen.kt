@@ -110,6 +110,7 @@ fun BreathingScreen(
     onDone: () -> Unit,
     onBack: () -> Unit,
     onWriteNote: () -> Unit,
+    onGuidedReflection: ((com.mn.android.domain.reflection.ReflectionSnapshot) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val vm: BreathingSessionViewModel = viewModel(
@@ -191,6 +192,22 @@ fun BreathingScreen(
                         durationSeconds = s.durationSeconds,
                         onWriteNote = onWriteNote,
                         onSkip = onDone,
+                        onGuidedReflection = if (onGuidedReflection != null && s.sessionId != null && s.completedAtMillis != null) {
+                            {
+                                onGuidedReflection(
+                                    com.mn.android.domain.reflection.ReflectionSnapshot(
+                                        sessionId = s.sessionId!!,
+                                        meditationId = meditationId,
+                                        title = vm.meditationTitle,
+                                        category = vm.meditationCategory,
+                                        completedAtMillis = s.completedAtMillis!!,
+                                        durationSeconds = s.durationSeconds,
+                                    )
+                                )
+                            }
+                        } else {
+                            null
+                        },
                     )
                 }
             }

@@ -2,7 +2,9 @@ package com.mn.android.meditation
 
 import com.mn.android.domain.meditation.CompletedSession
 import com.mn.android.domain.meditation.MeditationRepository
+import com.mn.android.domain.meditation.RecordedSession
 import com.mn.android.domain.meditation.model.MeditationUi
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -21,5 +23,16 @@ class FakeMeditationRepository : MeditationRepository {
     override suspend fun recordSession(session: CompletedSession): Result<Unit> {
         _sessions.update { it + session }
         return Result.success(Unit)
+    }
+
+    override suspend fun recordSessionReturning(session: CompletedSession): Result<RecordedSession> {
+        _sessions.update { it + session }
+        return Result.success(
+            RecordedSession(
+                id = UUID.randomUUID().toString(),
+                completedAtMillis = session.dateMillis,
+                durationSeconds = session.durationSeconds,
+            )
+        )
     }
 }

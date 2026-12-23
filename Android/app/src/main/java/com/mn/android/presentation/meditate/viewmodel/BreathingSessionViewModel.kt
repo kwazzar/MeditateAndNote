@@ -12,6 +12,7 @@ import com.mn.android.domain.events.DomainEvent
 import com.mn.android.domain.events.DomainEventBus
 import com.mn.android.domain.meditation.CompletedSession
 import com.mn.android.domain.meditation.MeditationId
+import com.mn.android.domain.meditation.RecordedSession
 import com.mn.android.domain.meditation.MeditationRepository
 import com.mn.android.domain.meditation.MeditationSelectionStore
 import com.mn.android.domain.meditation.SessionCue
@@ -37,6 +38,7 @@ class BreathingSessionViewModel(
   val arena = SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA
 
   val meditationTitle: String = meditationRepository.catalog.firstOrNull { it.id == meditationId }?.title ?: "Meditation"
+  val meditationCategory: String = meditationRepository.catalog.firstOrNull { it.id == meditationId }?.category ?: "mindfulness"
   val breathingStyle: String = meditationRepository.catalog.firstOrNull { it.id == meditationId }?.breathingStyleRawValue ?: "box"
 
   /** Flat copy of Core `BreathingPattern.phases` — type discriminator + seconds. */
@@ -68,7 +70,12 @@ class BreathingSessionViewModel(
       val paused: Boolean,
       val phaseIndex: Int,
     ) : UiState()
-    data class Finished(val durationSeconds: Double) : UiState()
+    data class Finished(
+      val durationSeconds: Double,
+      /** The persisted session's id, once the record round-trip lands. */
+      val sessionId: String? = null,
+      val completedAtMillis: Long? = null,
+    ) : UiState()
   }
 
   fun start(duration: SessionDuration) {
@@ -166,6 +173,9 @@ class BreathingSessionViewModel(
     }
   }
 
+  /** The persisted session, once the record round-trip lands. */
+  private var recordedSession: RecordedSession? = null
+
   private fun recordCompletedSession() {
     val session = CompletedSession(
       meditationId = MeditationId(meditationId),
@@ -174,7 +184,13 @@ class BreathingSessionViewModel(
       tzOffsetMinutes = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000
     )
     viewModelScope.launch {
-      meditationRepository.recordSession(session).onSuccess {
+      meditationRepository.recordSessionReturning(session).onSuccess { recorded ->
+        recordedSession = recorded
+        // The Finished state was built before the write landed; fold the
+        // persisted identity in so the guided-reflection entry can use it.
+        if (uiState is UiState.Finished) {
+          uiState = UiState.Finished(totalSeconds, recorded.id, recorded.completedAtMillis)
+        }
         DomainEventBus.publish(
           DomainEvent.MeditationCompleted(
             meditationId = meditationId,
@@ -212,7 +228,11 @@ class BreathingSessionViewModel(
           phaseIndex = engine.getCurrentPhaseIndex().toInt(),
         )
       }
-      is MeditationSessionEngine.SessionState.Case.Finished -> UiState.Finished(totalSeconds)
+      is MeditationSessionEngine.SessionState.Case.Finished -> UiState.Finished(
+        totalSeconds,
+        recordedSession?.id,
+        recordedSession?.completedAtMillis,
+      )
     }
   }
 

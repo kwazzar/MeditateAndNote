@@ -24,4 +24,11 @@ object SessionRecorder {
     }
 
     external fun record(meditationId: String, seconds: Double, tzOffsetMinutes: Int): Long
+
+    /**
+     * Same write as [record], but answers with the recorded session as JSON
+     * (`{"sessionId":…,"completedAtMillis":…,"durationSeconds":…}`), or ""
+     * on failure. The guided-reflection snapshot needs the real session id.
+     */
+    external fun recordWithSession(meditationId: String, seconds: Double, tzOffsetMinutes: Int): String?
 }

@@ -15,6 +15,43 @@ import SwiftJavaJNICore
 
 private let logger = Logger(subsystem: "com.mn.core", category: "SessionRecorder")
 
+private func persistSession(
+    meditationId: String,
+    seconds: Double,
+    tzOffsetMinutes: Int32
+) -> MeditationSession? {
+    let store = KotlinMeditationSessionStore()
+    let session = MeditationSession(
+        meditationId: MeditationID(rawValue: meditationId),
+        duration: SessionDuration(seconds: seconds)
+    )
+    // Swift-on-Android resolves TimeZone.current to UTC (no tzdata), so the
+    // caller passes the JVM's current offset — same rule as ReminderSchedule.
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(secondsFromGMT: Int(tzOffsetMinutes) * 60) ?? .current
+    do {
+        try store.saveSync(session)
+    } catch {
+        logger.warning("SessionRecorder: save failed: \(error)")
+        return nil
+    }
+    // Best effort: the session payload is already persisted; a streak-write
+    // failure only delays the streak header update until the next save.
+    do {
+        let streak = KotlinStreakActivityStore()
+        let marked = streakMarkMeditation(
+            streak.load()
+                ?? StreakSnapshot(activities: [], currentStreak: 0, longestStreak: 0, lastCountedDay: nil),
+            completedAt: session.completedAt,
+            calendar: calendar
+        )
+        try streak.saveSync(marked)
+    } catch {
+        logger.warning("SessionRecorder: streak update failed: \(error)")
+    }
+    return session
+}
+
 @_cdecl("Java_com_mn_android_data_SessionRecorder_record")
 public func Java_com_mn_android_data_SessionRecorder_record(
     environment: UnsafeMutablePointer<JNIEnv?>!,
@@ -24,33 +61,31 @@ public func Java_com_mn_android_data_SessionRecorder_record(
     tzOffsetMinutes: jint
 ) -> jlong {
     let id = String(fromJNI: meditationId, in: environment)
-    let store = KotlinMeditationSessionStore()
-    let session = MeditationSession(
-        meditationId: MeditationID(rawValue: id),
-        duration: SessionDuration(seconds: seconds)
-    )
-    // Swift-on-Android resolves TimeZone.current to UTC (no tzdata), so the
-    // caller passes the JVM's current offset — same rule as ReminderSchedule.
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(secondsFromGMT: Int(tzOffsetMinutes) * 60) ?? .current
-    do {
-        try store.saveSync(session)
-        // Best effort: the session payload is already persisted; a streak-write
-        // failure only delays the streak header update until the next save.
-        do {
-            let streak = KotlinStreakActivityStore()
-            let marked = streakMarkMeditation(
-                streak.load()
-                    ?? StreakSnapshot(activities: [], currentStreak: 0, longestStreak: 0, lastCountedDay: nil),
-                completedAt: session.completedAt,
-                calendar: calendar
-            )
-            try streak.saveSync(marked)
-        } catch {
-            logger.warning("SessionRecorder: streak update failed: \(error)")
-        }
-        return 1
-    } catch {
-        return 0
+    return persistSession(meditationId: id, seconds: seconds, tzOffsetMinutes: tzOffsetMinutes) != nil ? 1 : 0
+}
+
+/// Same write as `record`, but answers with the recorded session as JSON:
+/// `{"sessionId":"…","completedAtMillis":…,"durationSeconds":…}` (empty string
+/// on failure). The guided-reflection entry needs the real session id — it
+/// becomes the reflection snapshot's session, and `practiceSummary` excludes
+/// exactly it, mirroring the iOS completion flow.
+@_cdecl("Java_com_mn_android_data_SessionRecorder_recordWithSession")
+public func Java_com_mn_android_data_SessionRecorder_recordWithSession(
+    environment: UnsafeMutablePointer<JNIEnv?>!,
+    thisClass: jclass,
+    meditationId: jstring?,
+    seconds: jdouble,
+    tzOffsetMinutes: jint
+) -> jstring? {
+    let id = String(fromJNI: meditationId, in: environment)
+    guard let session = persistSession(meditationId: id, seconds: seconds, tzOffsetMinutes: tzOffsetMinutes) else {
+        return "".getJNILocalRefValue(in: environment)
     }
+    let payload: [String: Any] = [
+        "sessionId": session.id.rawValue.uuidString,
+        "completedAtMillis": Int64(session.completedAt.timeIntervalSince1970 * 1000),
+        "durationSeconds": session.duration.seconds,
+    ]
+    let data = (try? JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys])) ?? Data()
+    return String(decoding: data, as: UTF8.self).getJNILocalRefValue(in: environment)
 }

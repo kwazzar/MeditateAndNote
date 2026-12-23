@@ -42,6 +42,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -535,6 +536,7 @@ internal fun FinishedView(
     durationSeconds: Double,
     onWriteNote: () -> Unit,
     onSkip: () -> Unit,
+    onGuidedReflection: (() -> Unit)? = null,
 ) {
     // iOS MeditationCompletionView: Spacer → header → info → Spacer → actions
     // pinned above the bottom inset.
@@ -601,6 +603,21 @@ internal fun FinishedView(
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold,
             )
+        }
+        if (onGuidedReflection != null) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onGuidedReflection,
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp),
+            ) {
+                Text(
+                    stringResource(R.string.guided_reflection),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
         }
         Box(
             Modifier

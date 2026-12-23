@@ -18,6 +18,7 @@ if (file("google-services.json").exists()) {
 // which holds the provider key. Empty by default - set it in
 // gradle.properties (or -PaiDraftEndpoint=...) after the proxy is deployed.
 val aiDraftEndpoint = (project.findProperty("aiDraftEndpoint") as String?)?.trim().orEmpty()
+val aiReflectionEndpoint = (project.findProperty("aiReflectionEndpoint") as String?)?.trim().orEmpty()
 
 // Release signing: the four properties (releaseStoreFile, releaseStorePassword,
 // releaseKeyAlias, releaseKeyPassword) point at a keystore that stays out of
@@ -52,6 +53,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         buildConfigField("String", "AI_DRAFT_ENDPOINT", "\"$aiDraftEndpoint\"")
+        buildConfigField("String", "REFLECTION_ENDPOINT", "\"$aiReflectionEndpoint\"")
         buildConfigField("String", "REVENUECAT_API_KEY", "\"$revenueCatApiKey\"")
     }
 
@@ -178,6 +180,7 @@ dependencies {
 
     implementation(platform("com.google.firebase:firebase-bom:34.8.0"))
     implementation("com.google.firebase:firebase-analytics")
+    implementation("com.google.firebase:firebase-auth")
     // Testing dependencies
     androidTestImplementation("junit:junit:4.13.2")
     // The test stack has to know the newest platform: Espresso reaches into

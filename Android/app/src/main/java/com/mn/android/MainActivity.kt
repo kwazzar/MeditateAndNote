@@ -1,6 +1,7 @@
 package com.mn.android
 
 import android.app.Activity
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -331,6 +332,7 @@ private fun MnNav() {
                     },
                     onStreakDetail = { navController.navigate("streakDetail") },
                     onNewNote = { navController.navigate("newNote") },
+                    onOpenReflection = { id -> navController.navigate("reflection/$id") },
                 )
             }
             composable("notes") {
@@ -410,6 +412,39 @@ private fun MnNav() {
                             popUpTo("home") { inclusive = false }
                         }
                     },
+                    onGuidedReflection = { snapshot ->
+                        navController.navigate(
+                            "reflectionNew/${snapshot.sessionId}/${snapshot.meditationId}/" +
+                                "${Uri.encode(snapshot.title)}/${Uri.encode(snapshot.category)}/" +
+                                "${snapshot.durationSeconds}/${snapshot.completedAtMillis}"
+                        )
+                    },
+                )
+            }
+            composable("reflection/{conversationId}") { backStackEntry ->
+                val id = backStackEntry.arguments?.getString("conversationId")
+                com.mn.android.presentation.reflection.ui.ReflectionScreen(
+                    conversationId = id,
+                    guidedSnapshot = null,
+                    onClose = { navController.popBackStack() },
+                )
+            }
+            composable(
+                "reflectionNew/{sessionId}/{meditationId}/{title}/{category}/{durationSeconds}/{completedAtMillis}"
+            ) { backStackEntry ->
+                val args = backStackEntry.arguments
+                val snapshot = com.mn.android.domain.reflection.ReflectionSnapshot(
+                    sessionId = args?.getString("sessionId").orEmpty(),
+                    meditationId = args?.getString("meditationId").orEmpty(),
+                    title = Uri.decode(args?.getString("title").orEmpty()),
+                    category = Uri.decode(args?.getString("category").orEmpty()),
+                    durationSeconds = args?.getString("durationSeconds")?.toDoubleOrNull() ?: 0.0,
+                    completedAtMillis = args?.getString("completedAtMillis")?.toLongOrNull() ?: 0L,
+                )
+                com.mn.android.presentation.reflection.ui.ReflectionScreen(
+                    conversationId = null,
+                    guidedSnapshot = snapshot,
+                    onClose = { navController.popBackStack() },
                 )
             }
         }

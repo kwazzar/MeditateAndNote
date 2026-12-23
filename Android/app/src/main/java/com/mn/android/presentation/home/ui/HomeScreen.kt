@@ -35,11 +35,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import kotlinx.coroutines.launch
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -74,6 +79,7 @@ fun HomeScreen(
     onMeditate: () -> Unit,
     onStreakDetail: () -> Unit,
     onNewNote: () -> Unit,
+    onOpenReflection: (String) -> Unit = {},
     repository: StreakRepository = AppContainer.getStreakRepository(),
 ) {
     Box(Modifier.fillMaxSize()) {
@@ -82,7 +88,16 @@ fun HomeScreen(
         // every note or meditation event, the same way the iOS home tab
         // refreshes on the domain events.
         var header by remember { mutableStateOf(repository.readHeader()) }
+        // The unfinished-reflection capsule, mirroring the iOS home row:
+        // re-read on resume and after meditation/note events.
+        val homeContext = LocalContext.current
+        val reflectionRepository = remember { AppContainer.getReflectionRepository(homeContext) }
+        var activeReflection by remember { mutableStateOf<com.mn.android.domain.reflection.ReflectionView?>(null) }
+        suspend fun reloadReflection() {
+            activeReflection = runCatching { reflectionRepository.active() }.getOrNull()
+        }
         LaunchedEffect(Unit) {
+            reloadReflection()
             DomainEventBus.events.collect { event ->
                 if (event is DomainEvent.NoteCreated ||
                     event is DomainEvent.NoteUpdated ||
@@ -90,8 +105,14 @@ fun HomeScreen(
                     event is DomainEvent.MeditationCompleted
                 ) {
                     header = repository.readHeader()
+                    reloadReflection()
                 }
             }
+        }
+        val reflectionScope = androidx.compose.runtime.rememberCoroutineScope()
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+            // Fire-and-forget reload on return to Home: the snapshot is cheap.
+            reflectionScope.launch { reloadReflection() }
         }
         val isLandscape = LocalConfiguration.current.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -108,6 +129,33 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp)
                     .scale(if (isLandscape) 0.85f else 1f),
             )
+            activeReflection?.let { active ->
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(MnTheme.cardBackground)
+                        .clickable { onOpenReflection(active.id) }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(
+                            if (active.proposal != null) R.string.reflection_finish else R.string.reflection_continue
+                        ),
+                        color = MnTheme.textPrimary,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Icon(
+                        Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MnTheme.textSecondary,
+                    )
+                }
+            }
             Spacer(Modifier.weight(1f))
         }
 

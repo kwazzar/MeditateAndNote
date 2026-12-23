@@ -16,6 +16,13 @@ import com.mn.android.data.reader.AndroidTextMeasurer
 import com.mn.android.data.reminder.JniReminderSettingsStore
 import com.mn.android.data.streak.JniStreakRepository
 import com.mn.android.data.AIDraftSettingsStore
+import com.mn.android.data.reflection.AndroidReflectionToolExecutor
+import com.mn.android.data.reflection.CloudReflectionGenerator
+import com.mn.android.data.reflection.FirebaseReflectionTokenProvider
+import com.mn.android.data.reflection.JniReflectionRepository
+import com.mn.android.data.reflection.ReflectionConsentStorage
+import com.mn.android.data.reflection.ReflectionConversationStorage
+import com.mn.android.BuildConfig
 import com.mn.android.domain.book.BookId
 import com.mn.android.domain.book.BookRepository
 import com.mn.android.domain.book.BookmarkRepository
@@ -30,6 +37,9 @@ import com.mn.android.domain.meditation.SoundPlayer
 import com.mn.android.domain.note.NoteId
 import com.mn.android.domain.note.NoteRepository
 import com.mn.android.domain.reader.ReaderSettings
+import com.mn.android.domain.reflection.ReflectionConsentStore
+import com.mn.android.domain.reflection.ReflectionRepository
+import com.mn.android.domain.reflection.ReflectionSnapshot
 import com.mn.android.domain.settings.AnimationStyleStore
 import com.mn.android.domain.settings.ReminderScheduler
 import com.mn.android.domain.settings.ReminderSettingsStore
@@ -54,6 +64,7 @@ import com.mn.android.presentation.notes.viewmodel.NoteInsightsViewModel
 import com.mn.android.presentation.paywall.viewmodel.PaywallViewModel
 import com.mn.android.presentation.reading.viewmodel.LibraryViewModel
 import com.mn.android.presentation.reading.viewmodel.ReaderViewModel
+import com.mn.android.presentation.reflection.viewmodel.ReflectionViewModel
 import com.mn.android.presentation.settings.viewmodel.SettingsViewModel
 import com.mn.android.presentation.notes.viewmodel.NoteMenuViewModel
 import kotlinx.coroutines.Dispatchers
@@ -102,6 +113,9 @@ object AppContainer {
 
     @Volatile
     private var aiDraftRepository: AIDraftRepository? = null
+
+    @Volatile
+    private var reflectionRepository: ReflectionRepository? = null
 
 
     fun getNoteRepository(context: Context): NoteRepository =
@@ -295,4 +309,43 @@ object AppContainer {
         ioDispatcher = Dispatchers.IO,
         events = DomainEventBus.events
     )
+
+    /** The reflection aggregate: Swift transitions, Kotlin-stored bytes. */
+    fun getReflectionRepository(context: Context): ReflectionRepository =
+        reflectionRepository ?: synchronized(this) {
+            reflectionRepository ?: JniReflectionRepository(
+                storage = ReflectionConversationStorage(context)
+            ).also { reflectionRepository = it }
+        }
+
+    fun getReflectionConsentStore(context: Context): ReflectionConsentStore =
+        ReflectionConsentStorage(context)
+
+    /**
+     * The guided reflection. The cloud generator needs a real Firebase
+     * project config for anonymous tokens; without one it answers the typed
+     * `unavailable` and the screen still works end to end.
+     */
+    fun makeReflectionViewModel(
+        context: Context,
+        resumeId: String?,
+        guidedSnapshot: ReflectionSnapshot?,
+    ): ReflectionViewModel {
+        val repository = getReflectionRepository(context)
+        return ReflectionViewModel(
+            repository = repository,
+            generator = CloudReflectionGenerator(
+                endpoint = BuildConfig.REFLECTION_ENDPOINT,
+                tokenProvider = FirebaseReflectionTokenProvider(),
+            ),
+            tools = AndroidReflectionToolExecutor(
+                reflections = repository,
+                streaks = getStreakRepository(),
+            ),
+            consent = getReflectionConsentStore(context),
+            notes = getNoteRepository(context),
+            resumeId = resumeId,
+            guidedSnapshot = guidedSnapshot,
+        )
+    }
 }
