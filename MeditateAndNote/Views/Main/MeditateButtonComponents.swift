@@ -7,6 +7,24 @@
 
 import SwiftUI
 
+/// Continuous breathing pulse for `meditateIcon` everywhere it appears
+/// (Main screen button, loading hero). Respects Reduce Motion.
+private struct BreathingEffect: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isBreathing = false
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(isBreathing ? 1.05 : 1.0)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
+                    isBreathing = true
+                }
+            }
+    }
+}
+
 struct MeditateButtonIcon: View {
     @Environment(ThemeManager.self) private var themeManager
     
@@ -42,8 +60,12 @@ extension MainTheme {
         MeditateThemeButtonStyle(theme: self)
     }
     
-    @ViewBuilder
     var meditateIcon: some View {
+        meditateIconContent.modifier(BreathingEffect())
+    }
+
+    @ViewBuilder
+    private var meditateIconContent: some View {
         switch self {
         case .liquidGlass:
             if #available(iOS 26.0, *) {
