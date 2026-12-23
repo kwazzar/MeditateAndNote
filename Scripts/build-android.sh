@@ -131,6 +131,24 @@ for f in sorted(root.glob("*.swift")):
     f.write_text("\n".join(lines))
 PYEOF
 
+# jextract name-collides on ReflectionToolTrace.init: its `result` parameter
+# becomes `result$`, clashing with the thunk's own `result$` output variable
+# ("invalid redeclaration of 'result$'"). Rename the input pointer.
+python3 - "$THUNKS/ReflectionModels+SwiftJava.swift" <<'PYEOF'
+import pathlib, sys
+f = pathlib.Path(sys.argv[1])
+text = f.read_text()
+broken = "let result$ = UnsafeMutablePointer<ReflectionToolResult>(bitPattern: resultBits$)\n  let result$ = UnsafeMutablePointer<ReflectionToolTrace>.allocate(capacity: 1)"
+fixed = "let resultInput$ = UnsafeMutablePointer<ReflectionToolResult>(bitPattern: resultBits$)\n  let result$ = UnsafeMutablePointer<ReflectionToolTrace>.allocate(capacity: 1)"
+if broken in text:
+    text = text.replace(broken, fixed, 1)
+text = text.replace("result: result$?.pointee", "result: resultInput$?.pointee", 1)
+broken_bits = "let resultBits$ = Int(Int64(fromJNI: result, in: environment))\n  let resultInput$ = UnsafeMutablePointer<ReflectionToolResult>(bitPattern: resultBits$)"
+fixed_bits = "let resultInputBits$ = Int(Int64(fromJNI: result, in: environment))\n  let resultInput$ = UnsafeMutablePointer<ReflectionToolResult>(bitPattern: resultInputBits$)"
+text = text.replace(broken_bits, fixed_bits, 1)
+f.write_text(text)
+PYEOF
+
 # jextract cannot express DomainEvent: the enum's payloads trip its JavaValue
 # conformance and the emitted code references types it never declares
 # ("requires that 'DomainEvent' conform to 'JavaValue'", "cannot find '_0Class'").
@@ -186,6 +204,22 @@ for name in ("StreakInsightManager.java", "InMemoryAIDraftMetricStore.java"):
     for i in reversed(after):
         del lines[i]
     f.write_text("\n".join(lines))
+PYEOF
+
+# jextract shadows itself on ReflectionToolResult: the nested record
+# `Case.PracticeSummary(PracticeSummary)` resolves its component type to the
+# record being declared, so javac rejects `new Case.PracticeSummary(t)`.
+# Qualify the payload type.
+python3 - "$GENERATED/java/com/mn/core/ReflectionToolResult.java" <<'PYEOF'
+import pathlib, sys
+f = pathlib.Path(sys.argv[1])
+text = f.read_text()
+text = text.replace(
+    "record PracticeSummary(PracticeSummary arg0)",
+    "record PracticeSummary(com.mn.core.PracticeSummary arg0)",
+    1,
+)
+f.write_text(text)
 PYEOF
 echo "==> Compiled $(ls "$THUNKS" | wc -l | tr -d ' ') generated thunks into the JNI target"
 
