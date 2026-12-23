@@ -14,8 +14,6 @@ import MeditateAndNoteCore
 struct LoadingScreenView: View {
     @Environment(ThemeManager.self) private var themeManager
 
-    @State private var isBreathing = false
-
     var body: some View {
         ZStack {
             themeManager.current.mainBackground
@@ -24,7 +22,6 @@ struct LoadingScreenView: View {
             // meditate button uses on the Main screen, so the splash morphs
             // into the tabs without the icon jumping.
             hero
-                .scaleEffect(isBreathing ? 1.06 : 0.96)
 
             VStack {
                 Spacer()
@@ -39,14 +36,6 @@ struct LoadingScreenView: View {
                         .scaleEffect(0.9)
                 }
                 .padding(.bottom, 44)
-            }
-        }
-        .onAppear {
-            withAnimation(
-                .easeInOut(duration: 2.4)
-                    .repeatForever(autoreverses: true)
-            ) {
-                isBreathing = true
             }
         }
     }

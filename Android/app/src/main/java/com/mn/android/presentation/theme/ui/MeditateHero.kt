@@ -1,5 +1,11 @@
 package com.mn.android.presentation.theme.ui
 
+import android.provider.Settings
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -9,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Air
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,6 +25,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.mn.android.domain.theme.model.MainTheme
 
@@ -74,13 +83,34 @@ fun MeditateHero(
         MainTheme.SOFT_DAWN -> 16.dp
         else -> 0.dp
     }
+    // iOS `BreathingEffect`: 1.00 <-> 1.05, 2.4s each way; static when the
+    // system "Remove animations" (animator duration scale 0) is on.
+    val context = LocalContext.current
+    val reduceMotion = remember {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f,
+        ) == 0f
+    }
+    val transition = rememberInfiniteTransition(label = "meditateHero")
+    val breathing by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (reduceMotion) 1f else 1.05f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2400),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "breathing",
+    )
 
     Box(
         modifier
             .scale(scale)
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                val breathScale = pressScale * breathing
+                scaleX = breathScale
+                scaleY = breathScale
                 alpha = pressAlpha
             },
         contentAlignment = Alignment.Center,
