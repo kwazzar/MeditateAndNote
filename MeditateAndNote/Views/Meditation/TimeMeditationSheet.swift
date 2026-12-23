@@ -83,6 +83,10 @@ extension MeditationDuration {
             return "3 minutes"
         case .fiveMin:
             return "5 minutes"
+        case .tenMin:
+            return "10 minutes"
+        case .twentyMin:
+            return "20 minutes"
         }
     }
 }

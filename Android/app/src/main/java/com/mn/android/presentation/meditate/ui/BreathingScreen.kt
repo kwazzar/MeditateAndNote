@@ -34,6 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -88,6 +89,8 @@ internal fun durationMinutes(d: MeditationDuration): Int = when (d) {
     MeditationDuration.oneMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA) -> 1
     MeditationDuration.threeMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA) -> 3
     MeditationDuration.fiveMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA) -> 5
+    MeditationDuration.tenMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA) -> 10
+    MeditationDuration.twentyMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA) -> 20
     else -> 0
 }
 
@@ -96,6 +99,8 @@ internal val meditationDurations: List<MeditationDuration>
         MeditationDuration.oneMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA),
         MeditationDuration.threeMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA),
         MeditationDuration.fiveMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA),
+        MeditationDuration.tenMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA),
+        MeditationDuration.twentyMin(SwiftMemoryManagement.DEFAULT_SWIFT_JAVA_AUTO_ARENA),
     )
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -114,7 +119,10 @@ fun BreathingScreen(
         key = "breath_$meditationId"
     )
     var sheetOpen by rememberSaveable { mutableStateOf(true) }
-    var selectedDuration by remember { mutableStateOf(meditationDurations[1]) }
+    // Saveable by index: a plain `remember` of the duration reset to 3 min on
+    // every rotation, reopening the sheet on a different row than picked.
+    var selectedDurationIndex by rememberSaveable { mutableIntStateOf(1) }
+    val selectedDuration = meditationDurations[selectedDurationIndex.coerceIn(0, meditationDurations.lastIndex)]
 
     // Mirrors iOS `willResignActive` → pause: the session must not keep
     // counting (and finish) while the app is in the background.
@@ -149,7 +157,7 @@ fun BreathingScreen(
                     if (sheetOpen) {
                         DurationSheet(
                             selected = selectedDuration,
-                            onSelected = { selectedDuration = it },
+                            onSelected = { selectedDurationIndex = meditationDurations.indexOf(it).coerceAtLeast(0) },
                             onStart = {
                                 sheetOpen = false
                                 vm.start(SessionDuration.init(selectedDuration, vm.arena))
