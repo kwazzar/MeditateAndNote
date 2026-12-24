@@ -27,8 +27,8 @@ import SwiftJavaJNICore
 
 /// Creates a fresh conversation for a completed meditation.
 /// Kotlin side: ReflectionBridge.createConversation
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_createConversation")
-public func Java_com_mn_android_data_ReflectionBridge_createConversation(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_createConversation")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_createConversation(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversationId: jstring?,
@@ -57,8 +57,8 @@ public func Java_com_mn_android_data_ReflectionBridge_createConversation(
 }
 
 /// The UI projection of a conversation: millis dates, raw tool traces.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_conversationView")
-public func Java_com_mn_android_data_ReflectionBridge_conversationView(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_conversationView")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_conversationView(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversation: jstring?
@@ -72,8 +72,8 @@ public func Java_com_mn_android_data_ReflectionBridge_conversationView(
 }
 
 /// Appends one user message.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_appendUser")
-public func Java_com_mn_android_data_ReflectionBridge_appendUser(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_appendUser")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_appendUser(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversation: jstring?,
@@ -89,8 +89,8 @@ public func Java_com_mn_android_data_ReflectionBridge_appendUser(
 }
 
 /// Persists one completed model response.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_appendModel")
-public func Java_com_mn_android_data_ReflectionBridge_appendModel(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_appendModel")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_appendModel(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversation: jstring?,
@@ -110,8 +110,8 @@ public func Java_com_mn_android_data_ReflectionBridge_appendModel(
 /// Records one executed tool call. `traceJson` carries bare fields:
 /// {callID, tool, arguments:{…}, result:{…}|[…] |null, sourceNoteIDs:[…],
 ///  thoughtSignature?} — the enum wrapping is Swift's job, here.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_appendTrace")
-public func Java_com_mn_android_data_ReflectionBridge_appendTrace(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_appendTrace")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_appendTrace(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversation: jstring?,
@@ -130,8 +130,8 @@ public func Java_com_mn_android_data_ReflectionBridge_appendTrace(
 }
 
 /// Sets (or replaces) the draft proposal.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_setProposal")
-public func Java_com_mn_android_data_ReflectionBridge_setProposal(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_setProposal")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_setProposal(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversation: jstring?,
@@ -147,8 +147,8 @@ public func Java_com_mn_android_data_ReflectionBridge_setProposal(
 }
 
 /// Marks the conversation saved under the note it was saved as.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_markSaved")
-public func Java_com_mn_android_data_ReflectionBridge_markSaved(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_markSaved")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_markSaved(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jConversation: jstring?,
@@ -168,8 +168,8 @@ public func Java_com_mn_android_data_ReflectionBridge_markSaved(
 /// The practice summary over the last `daysBack` days, excluding one session.
 /// The session payloads stay opaque in Kotlin: Swift reads them through the
 /// same synchronous store core the recorder writes with.
-@_cdecl("Java_com_mn_android_data_ReflectionBridge_practiceSummary")
-public func Java_com_mn_android_data_ReflectionBridge_practiceSummary(
+@_cdecl("Java_com_mn_android_data_reflection_ReflectionBridge_practiceSummary")
+public func Java_com_mn_android_data_reflection_ReflectionBridge_practiceSummary(
     environment: UnsafeMutablePointer<JNIEnv?>!,
     thisClass: jclass,
     jExcludeSessionId: jstring?,
