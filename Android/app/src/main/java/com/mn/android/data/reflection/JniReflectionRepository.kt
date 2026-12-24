@@ -57,7 +57,10 @@ class JniReflectionRepository(
             )
         )
         val document = conversationDocument(envelope)
-        storage.save(id, document)
+        // Swift re-encodes the id uppercase (uuidString); the storage key must
+        // be the id the view reports back, or later mutations miss the document.
+        val savedId = JSONObject(document).getString("id")
+        storage.save(savedId, document)
         viewOf(document)
     }
 
