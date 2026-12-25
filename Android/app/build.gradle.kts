@@ -45,8 +45,8 @@ android {
         // which sets the floor for the whole app.
         minSdk = 28
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.1"
+        versionCode = 5
+        versionName = "1.1.0"
         // Without this AGP emits the legacy `android.test.InstrumentationTestRunner`,
         // which knows nothing about JUnit4 — the whole instrumented suite was
         // discovered as "0 tests" and reported green.
