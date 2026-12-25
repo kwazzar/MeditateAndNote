@@ -28,7 +28,10 @@ import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Air
@@ -50,6 +53,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +61,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import kotlin.math.abs
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Size
@@ -101,20 +112,14 @@ internal fun DurationSheet(
     val landscape = LocalConfiguration.current.orientation ==
         android.content.res.Configuration.ORIENTATION_LANDSCAPE
     // Portrait: iOS proportions — 72 pt above a 150 pt wheel, the selected row
-    // in the middle of the wheel, dome shoulders 7 pt above the selected
-    // centre so the pill sits on the slab. Landscape cannot stack that way
-    // (the shoulder would cut through the rows), so it uses a two-pane row
-    // with the shoulder above all the content instead.
+    // in the middle of the wheel, dome shoulders just above the centre pill
+    // so it sits on the slab. Landscape cannot stack that way (the shoulder
+    // would cut through the rows), so it uses a two-pane row with the wheel
+    // on the left and the shoulder above all the content instead.
     val topSpace = 72.dp
     val pickerHeight = 150.dp
-    val rowHeight = 32.dp
-    val selectedIndex = meditationDurations.indexOf(selected).coerceAtLeast(0)
-    val pickerOffset by animateDpAsState(
-        targetValue = (pickerHeight - rowHeight) / 2 - rowHeight * selectedIndex,
-        animationSpec = tween(220),
-        label = "durationPickerOffset",
-    )
-    val shoulder = if (landscape) 16.dp else topSpace + pickerHeight / 2 - 7.dp
+    val wheelItemHeight = 40.dp
+    val shoulder = if (landscape) 16.dp else topSpace + pickerHeight / 2 - 12.dp
     val domeColor = MnTheme.toolbarBackground
 
     // The half-expanded anchor would clip the sheet in landscape: the content
@@ -161,19 +166,13 @@ internal fun DurationSheet(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(32.dp),
                 ) {
-                    Column(
-                        Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        meditationDurations.forEach { duration ->
-                            DurationOptionRow(
-                                duration = duration,
-                                isSelected = duration == selected,
-                                onSelected = onSelected,
-                                height = 36.dp,
-                            )
-                        }
-                    }
+                    DurationWheel(
+                        selected = selected,
+                        onSelected = onSelected,
+                        modifier = Modifier.weight(1f),
+                        height = 200.dp,
+                        itemHeight = wheelItemHeight,
+                    )
                     Column(Modifier.weight(1f)) {
                         Text(
                             stringResource(R.string.select_duration),
@@ -200,26 +199,14 @@ internal fun DurationSheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.height(topSpace))
-                    // The wheel: three rows visible, centred on the selected
-                    // one; the rest slide in as the selection moves.
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .height(pickerHeight)
-                            .clipToBounds(),
-                        contentAlignment = Alignment.TopCenter,
-                    ) {
-                        Column(Modifier.offset(y = pickerOffset)) {
-                            meditationDurations.forEach { duration ->
-                                DurationOptionRow(
-                                    duration = duration,
-                                    isSelected = duration == selected,
-                                    onSelected = onSelected,
-                                    height = rowHeight,
-                                )
-                            }
-                        }
-                    }
+                    // The iOS wheel: snap-scrolling list under a fixed centre pill.
+                    DurationWheel(
+                        selected = selected,
+                        onSelected = onSelected,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = pickerHeight,
+                        itemHeight = wheelItemHeight,
+                    )
                     Spacer(Modifier.height(25.dp))
                     Text(
                         stringResource(R.string.select_duration),
@@ -247,34 +234,98 @@ internal fun DurationSheet(
     }
 }
 
-/** One tappable duration row: the centre row is larger and brighter, with
- *  the selection pill behind it (iOS wheel picker). */
+/** iOS-style wheel picker: a snap-scrolling list whose centred row sits on a
+ *  fixed pill — rows slide underneath it, the pill never moves. Text grows
+ *  and brightens toward the centre; selection commits on fling settle. */
 @Composable
-private fun DurationOptionRow(
-    duration: MeditationDuration,
-    isSelected: Boolean,
+private fun DurationWheel(
+    selected: MeditationDuration,
     onSelected: (MeditationDuration) -> Unit,
+    modifier: Modifier = Modifier,
     height: Dp,
+    itemHeight: Dp,
 ) {
-    val mins = durationMinutes(duration)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(height)
-            .clickable { onSelected(duration) }
-            .background(
-                if (isSelected) MnTheme.divider else Color.Transparent,
-                RoundedCornerShape(50),
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            pluralStringResource(R.plurals.minutes, mins, mins),
-            color = if (isSelected) MnTheme.textPrimary else MnTheme.textSecondary,
-            fontSize = if (isSelected) 22.sp else 18.sp,
-            fontWeight = FontWeight.Normal,
-            textAlign = TextAlign.Center,
+    val durations = meditationDurations
+    val selectedIndex = durations.indexOf(selected).coerceAtLeast(0)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = selectedIndex)
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val itemHeightPx = with(LocalDensity.current) { itemHeight.toPx() }
+    var lastSettledIndex by remember { mutableIntStateOf(selectedIndex) }
+    val layoutInfo by remember(listState) { derivedStateOf { listState.layoutInfo } }
+
+    fun centeredIndex(): Int? {
+        val info = listState.layoutInfo
+        if (info.visibleItemsInfo.isEmpty()) return null
+        val centerPx = (info.viewportStartOffset + info.viewportEndOffset) / 2
+        return info.visibleItemsInfo.minByOrNull { abs(it.offset + it.size / 2 - centerPx) }?.index
+    }
+
+    // Commit only once the fling settles; committing mid-scroll would fight the wheel.
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) {
+                val centered = centeredIndex()
+                if (centered != null && centered != lastSettledIndex) {
+                    lastSettledIndex = centered
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onSelected(durations[centered])
+                }
+            }
+        }
+    }
+
+    // External selection changes (e.g. a restored index) animate to the row;
+    // settle-driven changes already match it, so this is a no-op then.
+    LaunchedEffect(selectedIndex) {
+        if (!listState.isScrollInProgress && centeredIndex() != selectedIndex) {
+            listState.animateScrollToItem(selectedIndex)
+        }
+    }
+
+    Box(modifier.height(height).clipToBounds()) {
+        // Fixed selection pill; rows slide underneath it.
+        Box(
+            Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .height(itemHeight)
+                .background(MnTheme.divider, RoundedCornerShape(50)),
         )
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            // Half the spare height at both ends, so the first/last row can
+            // also sit exactly in the centre (and snap there).
+            contentPadding = PaddingValues(vertical = (height - itemHeight) / 2),
+            flingBehavior = rememberSnapFlingBehavior(listState),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            itemsIndexed(durations, key = { index, _ -> index }) { index, duration ->
+                val info = layoutInfo
+                val centerPx = (info.viewportStartOffset + info.viewportEndOffset) / 2
+                val itemInfo = info.visibleItemsInfo.firstOrNull { it.key == index }
+                val distPx = itemInfo?.let { abs(it.offset + it.size / 2 - centerPx) } ?: Int.MAX_VALUE
+                val proximity = (1f - (distPx / (itemHeightPx * 1.75f)).coerceIn(0f, 1f))
+                val mins = durationMinutes(duration)
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(itemHeight)
+                        .clickable { scope.launch { listState.animateScrollToItem(index) } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = pluralStringResource(R.plurals.minutes, mins, mins),
+                        color = lerp(MnTheme.textSecondary, MnTheme.textPrimary, proximity),
+                        fontSize = (18 + 4 * proximity).sp,
+                        fontWeight = FontWeight.Normal,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
     }
 }
 
