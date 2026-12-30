@@ -128,6 +128,7 @@
 | Gemini native local diagnostic (24 cases × 3, 3 батчі) | 69/72 deterministic, tool accuracy 1.00 у tool-батчах |
 | Gemini staging preview (deployed, real Firebase auth, eval subset × 3) | 12/12 deterministic, tool accuracy 1.00 |
 | Production deploy smoke 2026-12-23 (Groq default, limit 10) | unauth 401; auth synthetic → completed/done |
+| Android device smoke (SM-A245F, live cloud) | guided → consent → tool round-trip → proposal → saved note |
 | Фінальний whole-branch review | With fixes → фікс-хвиля `09230f3` |
 | Scoped re-review фікс-хвилі | All findings addressed, no new Critical/Important breakage |
 
@@ -144,8 +145,8 @@
 
 ### Android
 
-- [ ] Android port не входить у цю iOS/cloud/eval гілку.
-- [ ] Потрібна окрема робота: Kotlin stores/UI/network client, той самий wire protocol, safety gate, consent, Firebase token provider, `findReflections`/`practiceSummary` read paths, Gradle tests і `graphify update .` у `Android/`.
+- [x] Android Reflection-флоу реалізовано через JSON-bridge у CoreJNI (коміти `3baeeb9`, `fe7fd30`, `24e2b4e`): Kotlin storage/VM/UI, SSE-клієнт, Firebase anonymous token provider, safety gate, tool executor, Home resume row, guided-вхід із Finished.
+- [x] Живий device-smoke на SM-A245F (2026-12-30): справжній `google-services.json` проєкту `meditateandnote` для `com.mn.android`; повний цикл медитація → Guided Reflection → consent → 3 follow-ups (включно з `practiceSummary` round-trip: 18 sessions / 46 min / 1-day streak) → proposal → Save → нотатка «Reflection · Morning Mindfulness» у Notes.
 
 ### Deferred minors / backlog
 
