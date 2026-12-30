@@ -10,6 +10,7 @@ struct StreakHeaderView: View {
     @Environment(ThemeManager.self) private var themeManager
     @Environment(Router.self) private var router
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(LanguageManager.self) private var languageManager
     let streakTracker: StreakTracker
 
     private var isLandscape: Bool { verticalSizeClass == .compact }
@@ -62,7 +63,9 @@ struct StreakHeaderView: View {
     // MARK: - Streak Number
 
     private var dayLabel: String {
-        streakTracker.currentStreak == 1 ? "day" : "days"
+        let count = streakTracker.currentStreak
+        let category = Plural.category(count: count, language: languageManager.resolvedCode)
+        return String(localized: "day_\(category.rawValue)", bundle: languageManager.localizedBundle)
     }
 
     private var streakNumberSection: some View {

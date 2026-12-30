@@ -207,7 +207,7 @@ struct AIDraftSettingsView: View {
         HStack {
             Image(systemName: icon)
                 .foregroundColor(themeManager.current.streakActiveMeditation)
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.headline)
                 .foregroundColor(themeManager.current.textPrimary)
         }

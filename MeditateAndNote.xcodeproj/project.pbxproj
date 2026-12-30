@@ -245,6 +245,7 @@
 		E1E87D47A0B541C893A18F5D /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3CFD42BC4D41CA817F641C /* AppLanguage.swift */; };
 		2D10F47F46A64A769D0882E4 /* LanguageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5C5F00D1CF41F2A5D85852 /* LanguageManager.swift */; };
 		FBA209BA2E014CA6AC7414EA /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 48E847D8D39046EDB503C0C2 /* Localizable.xcstrings */; };
+		EDD912601B7E4459BC4D8C08 /* Plural.swift in Sources */ = {isa = PBXBuildFile; fileRef = 701202E9F0A2490D8D4629B4 /* Plural.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -502,6 +503,7 @@
 		5D3CFD42BC4D41CA817F641C /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
 		BF5C5F00D1CF41F2A5D85852 /* LanguageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageManager.swift; sourceTree = "<group>"; };
 		48E847D8D39046EDB503C0C2 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		701202E9F0A2490D8D4629B4 /* Plural.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plural.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1132,6 +1134,7 @@
 		34FFF5AA620B480A9A8A8B73 /* Localization */ = {
 			isa = PBXGroup;
 			children = (
+				701202E9F0A2490D8D4629B4 /* Plural.swift */,
 				48E847D8D39046EDB503C0C2 /* Localizable.xcstrings */,
 				BF5C5F00D1CF41F2A5D85852 /* LanguageManager.swift */,
 				5D3CFD42BC4D41CA817F641C /* AppLanguage.swift */,
@@ -1397,6 +1400,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EDD912601B7E4459BC4D8C08 /* Plural.swift in Sources */,
 				2D10F47F46A64A769D0882E4 /* LanguageManager.swift in Sources */,
 				E1E87D47A0B541C893A18F5D /* AppLanguage.swift in Sources */,
 				RF0000A12026121500000001 /* ReflectionGeneratorFactory.swift in Sources */,

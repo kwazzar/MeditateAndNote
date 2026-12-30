@@ -20,7 +20,7 @@ struct TimeMeditationSheet: View {
 
             Picker("Duration", selection: $selectedDuration) {
                 ForEach(MeditationDuration.allCases) { duration in
-                    Text(duration.englishLabel)
+                    Text(LocalizedStringKey(duration.englishLabel))
                         .tag(duration)
                 }
             }

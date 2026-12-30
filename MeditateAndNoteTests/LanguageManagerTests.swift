@@ -35,6 +35,16 @@ final class LanguageManagerTests: XCTestCase {
         XCTAssertEqual(reloaded.locale.identifier, "ru")
     }
 
+    func testPluralCategoryUkrainianRussian() {
+        XCTAssertEqual(Plural.category(count: 1, language: "uk"), .one)
+        XCTAssertEqual(Plural.category(count: 2, language: "uk"), .few)
+        XCTAssertEqual(Plural.category(count: 5, language: "uk"), .many)
+        XCTAssertEqual(Plural.category(count: 21, language: "ru"), .one)
+        XCTAssertEqual(Plural.category(count: 11, language: "ru"), .many)
+        XCTAssertEqual(Plural.category(count: 1, language: "en"), .one)
+        XCTAssertEqual(Plural.category(count: 2, language: "en"), .other)
+    }
+
     func testUnknownStoredFallsBackToSystem() {
         defaults.set("xx", forKey: LanguageManager.storageKey)
         let m = LanguageManager(defaults: defaults, preferredLanguages: { ["uk-UA"] })

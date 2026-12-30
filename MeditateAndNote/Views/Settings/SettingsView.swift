@@ -104,9 +104,9 @@ private extension SettingsView {
                 }
             )) {
                 ForEach(BreathingAnimationStyle.allCases, id: \.self) { style in
-                    Text(animationSettings.isLocked(style)
+                    Text(LocalizedStringKey(animationSettings.isLocked(style)
                          ? "\(style.displayName) 🔒"
-                         : style.displayName).tag(style)
+                         : style.displayName)).tag(style)
                 }
             }
             .pickerStyle(.segmented)
@@ -141,7 +141,7 @@ private extension SettingsView {
                                     .fill(theme.swatch)
                             )
 
-                        Text(theme.displayName)
+                        Text(LocalizedStringKey(theme.displayName))
                             .font(.body)
                             .foregroundColor(themeManager.current.textPrimary)
 
@@ -259,7 +259,7 @@ private extension SettingsView {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(themeManager.current.streakActiveMeditation)
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.headline)
                 .foregroundColor(themeManager.current.textPrimary)
         }

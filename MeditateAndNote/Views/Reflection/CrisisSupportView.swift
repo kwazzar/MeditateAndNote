@@ -84,7 +84,7 @@ struct CrisisSupportView: View {
             HStack(spacing: 10) {
                 Image(systemName: icon)
                     .foregroundStyle(themeManager.current.textSecondary)
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.headline)
                     .foregroundStyle(themeManager.current.textPrimary)
             }
