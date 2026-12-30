@@ -16,6 +16,7 @@ struct SettingsView: View {
     @Bindable var reminderManager: ReminderManager
     let container: AppContainer
     @Environment(ThemeManager.self) private var themeManager
+    @Environment(LanguageManager.self) private var languageManager
     @Environment(\.dismiss) private var dismiss
 
     @State private var showsOnboardingDemo = false
@@ -28,6 +29,7 @@ struct SettingsView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     SubscriptionSection(container: container)
+                    languageSection
                     ReminderSettingsSection(manager: reminderManager)
                     animationSection
                     themeSection
@@ -65,6 +67,27 @@ struct SettingsView: View {
 
 //MARK: - Extension
 private extension SettingsView {
+
+    var languageSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeader("Language", icon: "globe")
+
+            Picker("Language", selection: Binding(
+                get: { languageManager.selection },
+                set: { languageManager.selection = $0 }
+            )) {
+                ForEach(AppLanguage.allCases) { language in
+                    Text(language.displayName).tag(language)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+            .tint(themeManager.current.streakActiveMeditation)
+        }
+        .padding(20)
+        .background(themeManager.current.editorBackground)
+        .cornerRadius(16)
+    }
 
     var animationSection: some View {
         VStack(alignment: .leading, spacing: 16) {
