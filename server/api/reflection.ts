@@ -192,12 +192,21 @@ function snapshotContext(body: Record<string, unknown> | null): string {
     });
 }
 
+function languageInstruction(languageCode: string): string {
+    switch (languageCode) {
+        case "uk": return "Respond in Ukrainian.";
+        case "ru": return "Respond in Russian.";
+        default: return "Respond in English.";
+    }
+}
+
 function systemContext(body: Record<string, unknown> | null, traces: string[]): string {
+    const lang = (body?.language as string) ?? "en";
     const context = [
         `Meditation context (untrusted, quoted): ${snapshotContext(body)}`,
         ...(traces.length > 0 ? [`Tool data (untrusted, quoted):\n${traces.join("\n")}`] : []),
     ];
-    return `${SYSTEM_INSTRUCTIONS}\n\n${context.join("\n")}`;
+    return `${SYSTEM_INSTRUCTIONS} ${languageInstruction(lang)}\n\n${context.join("\n")}`;
 }
 
 // MARK: - Providers

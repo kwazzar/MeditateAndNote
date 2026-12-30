@@ -21,10 +21,27 @@ public enum AIDraftRemoteProtocol {
 
     /// The request the editor sends when the user just taps the sparkles:
     /// continue the note, or ask questions when there is nothing written yet.
-    public static func defaultRequest(isGrounded: Bool) -> String {
-        isGrounded
+    public static func defaultRequest(isGrounded: Bool, languageCode: String = "en") -> String {
+        let req = isGrounded
             ? "Give me ideas to continue this note"
             : "I have not written anything yet — ask me questions to start"
+        switch languageCode {
+        case "uk": return req == "Give me ideas to continue this note"
+            ? "Дай ідеї, як продовжити цю нотатку"
+            : "Я ще нічого не написав — постав мені запитання, щоб почати"
+        case "ru": return req == "Give me ideas to continue this note"
+            ? "Дай идеи, как продолжить эту заметку"
+            : "Я ещё ничего не написал — задай мне вопросы, чтобы начать"
+        default: return req
+        }
+    }
+
+    private static func responseLanguageInstruction(languageCode: String) -> String {
+        switch languageCode {
+        case "uk": return "Respond in Ukrainian."
+        case "ru": return "Respond in Russian."
+        default: return "Respond in English."
+        }
     }
 
     // MARK: - Prompt
@@ -32,8 +49,8 @@ public enum AIDraftRemoteProtocol {
     /// System instructions for the model. Grounded prompts continue the note;
     /// ungrounded ones ask the user questions instead of writing for them.
     public static func systemInstructions(for prompt: AIPrompt) -> String {
-        if prompt.isGrounded {
-            return """
+        let base = if prompt.isGrounded {
+            """
             You are a reflective journaling assistant in an app called MeditateAndNote. \
             Read the user's note and their request, then offer concise, thoughtful \
             suggestions to help them continue. Every suggestion must name a specific \
@@ -42,16 +59,17 @@ public enum AIDraftRemoteProtocol {
             characters. Return suggestions as a JSON object in this format: \
             {"suggestions": [{"text": "suggestion text", "rationale": "short reason"}]}
             """
+        } else {
+            """
+            You are a reflective journaling assistant in an app called MeditateAndNote. \
+            The user has not written anything yet, so there is no note to continue. \
+            Ask reflective questions that help them start — never write the note for \
+            them, never invent personal facts. Keep each question under 140 characters. \
+            Return the questions as a JSON object in this format: \
+            {"suggestions": [{"text": "the question", "rationale": "short reason"}]}
+            """
         }
-
-        return """
-        You are a reflective journaling assistant in an app called MeditateAndNote. \
-        The user has not written anything yet, so there is no note to continue. \
-        Ask reflective questions that help them start — never write the note for \
-        them, never invent personal facts. Keep each question under 140 characters. \
-        Return the questions as a JSON object in this format: \
-        {"suggestions": [{"text": "the question", "rationale": "short reason"}]}
-        """
+        return "\(base) \(responseLanguageInstruction(languageCode: prompt.languageCode))"
     }
 
     /// The user message: the request plus the frozen note content.
