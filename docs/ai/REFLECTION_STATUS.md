@@ -129,6 +129,8 @@
 | Gemini staging preview (deployed, real Firebase auth, eval subset × 3) | 12/12 deterministic, tool accuracy 1.00 |
 | Production deploy smoke 2026-12-23 (Groq default, limit 10) | unauth 401; auth synthetic → completed/done |
 | Android device smoke (SM-A245F, live cloud) | guided → consent → tool round-trip → proposal → saved note |
+| Full regression 2026-12-30 | server 24/24; Android unit green; iOS scheme 694 passed / 4 failed (AIDraftGroundingUITests only — fresh simulator without configured provider; Reflection subset 42/42 green) |
+| Android device smokes 2026-12-30 | `findReflections` found the saved excerpt (word “resilient”); crisis phrase opened Support screen and was never persisted (verified in stored JSON) |
 | Фінальний whole-branch review | With fixes → фікс-хвиля `09230f3` |
 | Scoped re-review фікс-хвилі | All findings addressed, no new Critical/Important breakage |
 
@@ -147,6 +149,7 @@
 
 - [x] Android Reflection-флоу реалізовано через JSON-bridge у CoreJNI (коміти `3baeeb9`, `fe7fd30`, `24e2b4e`): Kotlin storage/VM/UI, SSE-клієнт, Firebase anonymous token provider, safety gate, tool executor, Home resume row, guided-вхід із Finished.
 - [x] Живий device-smoke на SM-A245F (2026-12-30): справжній `google-services.json` проєкту `meditateandnote` для `com.mn.android`; повний цикл медитація → Guided Reflection → consent → 3 follow-ups (включно з `practiceSummary` round-trip: 18 sessions / 46 min / 1-day streak) → proposal → Save → нотатка «Reflection · Morning Mindfulness» у Notes.
+- [x] Android `findReflections` device-smoke (2026-12-30): пошук за словом «resilient» записав trace із excerpt збереженої рефлексії; точний запит без збігів чесно повернув порожній результат. Crisis-smoke: кризова фраза відкрила Support-екран і не потрапила у сховище/мережу.
 
 ### Deferred minors / backlog
 
@@ -240,13 +243,13 @@ swift run reflection-eval \
 
 ## 4. Ризики / не перевірено
 
-- Live cloud quality/latency/cost не виміряні через відсутність секретів у середовищі виконання.
+- Live cloud quality/latency/cost формально не виміряні чистим eval: prod Groq досі quota-limited, чистий baseline — Gemini (локальний 69/72 + preview subset 12/12). Живий Android+iOS happy-path через prod підтверджено смоуками.
 - Gemini native прогнано локально на всіх 24 кейсах (69/72 deterministic) і точково на staging preview через задеплоєний ендпоінт (12/12); human rubric лишається відкритим, production не перемкнено (preview env лише).
 - Gemini free tier непридатний для реальних рефлексій за terms (Unpaid Services: контент може використовуватися для покращення продуктів, можливий human review). Production на Gemini можливий лише на Paid tier.
 - Groq free для closed beta на ~5 юзерів: ~50 викликів/день проти ліміту 100 RPD/model — життєздатне за умов увімкненого ZDR (підтверджено 2026-12-23), eval не крутиться на тому самому ключі, а proxy `REFLECTION_DAILY_LIMIT` для beta занижено (~10), бо лічильник рахує provider streams, не завершені рефлексії.
 - Deployed Vercel/Firebase/Groq конфігурація не верифікована з коду.
 - Фізичний iPhone AFM performance/thermals/battery не виміряні.
-- Android поведінка в цій гілці не реалізована.
+- Android Reflection реалізовано й перевірено на пристрої (JSON-bridge, живий cloud, обидва tools, crisis gate); iOS AFM на фізичному iPhone досі не виміряно.
 - Human rubric не заповнено, тому Reflection Success Rate — лише deterministic assertion pass rate.
 
 ## 5. Корисні файли
