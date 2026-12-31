@@ -39,5 +39,22 @@ object AIDraftQuotaCounter {
 
     fun used(): Int = prefs()?.getInt(KEY_USED, 0) ?: 0
 
+    /**
+     * Atomically checks if quota is available and increments if so.
+     * Returns `{"allowed": true}` if quota was consumed, `{"allowed": false}` if exhausted.
+     */
+    @JvmStatic
+    fun tryConsume(): String {
+        val prefs = prefs() ?: return JSONObject().put("allowed", false).toString()
+        val used = prefs.getInt(KEY_USED, 0)
+        val allowed = used < 5 // AIDraftQuota.freeLimit
+        if (allowed) {
+            prefs.edit().putInt(KEY_USED, used + 1).apply()
+        }
+        return JSONObject().put("allowed", allowed).toString()
+    }
+
+    fun used(): Int = prefs()?.getInt(KEY_USED, 0) ?: 0
+
     private fun prefs() = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

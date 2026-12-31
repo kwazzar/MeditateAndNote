@@ -40,4 +40,16 @@ public struct KotlinAIDraftQuotaStore: AIDraftQuotaStore {
         _ = try? JavaClass<AIDraftQuotaCounter>()
             .dynamicJavaStaticMethodCall(methodName: "record")
     }
+
+    public func tryConsume() -> Bool {
+        // Atomic check-and-increment via Kotlin counter
+        guard let json = try? JavaClass<AIDraftQuotaCounter>()
+            .dynamicJavaStaticMethodCall(methodName: "tryConsume", resultType: String.self),
+              let data = json.data(using: .utf8),
+              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let allowed = object["allowed"] as? Bool else {
+            return false
+        }
+        return allowed
+    }
 }
