@@ -103,6 +103,21 @@ jobs:
           # Build the swift-java binary (jextract) for macOS arm64
           swift build -c release
 
+      - name: Generate JNI bindings (jextract)
+        run: |
+          cd /Users/runner/work/MeditateAndNote/MeditateAndNote/Packages/MeditateAndNoteCore
+          /Users/runner/Developer/swift-java/.build/arm64-apple-macosx/release/swift-java jextract \
+            --mode jni \
+            --swift-module MeditateAndNoteCore \
+            --java-package com.mn.core \
+            --input-swift Sources/MeditateAndNoteCore \
+            --output-swift .generated/swift \
+            --output-java .generated/java
+          echo "Generated swift files:"
+          ls -la .generated/swift/
+          echo "Generated java files:"
+          ls -la .generated/java/
+
       - name: Build and test
         env:
           SWIFT_TOOLCHAIN: /Library/Developer/Toolchains/swift-6.4.0-RELEASE.xctoolchain
