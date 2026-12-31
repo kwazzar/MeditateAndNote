@@ -125,16 +125,17 @@ final class BookManagerIntegrationTests: XCTestCase {
         XCTAssertEqual(content.chapters[0].blocks.first?.text, "Hello zip.")
     }
 
-    func testSavePositionAndProgress() async throws {
+    func testSaveReadingPosition() async throws {
         let source = try writeSample("s.txt", Data(String(repeating: "word ", count: 100).utf8))
         let book = try await manager.importBook(from: source)
 
         var position = ReadingPosition(chapterIndex: 0, blockIndex: 0, characterOffset: 50)
         try await manager.saveReadingPosition(position, for: book.id)
 
-        let progress = await manager.progress(for: book.id)
-        XCTAssertGreaterThan(progress, 0)
-        XCTAssertLessThan(progress, 1)
-        _ = position
+        // Verify the position was saved by loading it back.
+        let saved = try await manager.loadContent(for: book.id)
+        XCTAssertEqual(saved.2.chapterIndex, 0)
+        XCTAssertEqual(saved.2.blockIndex, 0)
+        XCTAssertEqual(saved.2.characterOffset, 50)
     }
 }

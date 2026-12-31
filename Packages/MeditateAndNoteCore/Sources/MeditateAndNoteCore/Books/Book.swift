@@ -79,11 +79,18 @@ public struct ReadingPosition: Codable, Hashable, Sendable {
     }
 
     /// Clamps to the first valid position at or after an invalid one
-    /// (e.g. content shrank across app versions).
+    /// (e.g. content shrank across app versions). Returns a zero position for
+    /// empty content so callers never crash on index-out-of-range.
     public func clamped(to content: BookContent) -> ReadingPosition {
+        guard !content.chapters.isEmpty,
+              let firstChapter = content.chapters.first,
+              !firstChapter.blocks.isEmpty else {
+            return ReadingPosition()
+        }
         var position = self
         position.chapterIndex = min(max(chapterIndex, 0), max(content.chapters.count - 1, 0))
         let blocks = content.chapters[position.chapterIndex].blocks
+        guard !blocks.isEmpty else { return ReadingPosition() }
         position.blockIndex = min(max(blockIndex, 0), max(blocks.count - 1, 0))
         let text = blocks[position.blockIndex].text
         position.characterOffset = min(max(characterOffset, 0), max(text.count - 1, 0))

@@ -28,7 +28,6 @@ protocol BookProvidable: Sendable {
     func refresh() async
     var currentBooks: [Book] { get async }
     func book(with id: BookID) async throws -> Book?
-    func progress(for id: BookID) async -> Double
     func coverData(for id: BookID) async -> Data?
     func loadContent(for id: BookID) async throws -> (Book, BookContent, ReadingPosition)
 }
@@ -72,17 +71,6 @@ final actor BookManager: BookProvidable, BookManageable {
         try await store.fetch(id: id)
     }
 
-    func progress(for id: BookID) async -> Double {
-        guard let book = try? await store.fetch(id: id),
-              let position = try? await store.readingPosition(for: id) else {
-            return 0
-        }
-        guard let content = try? Self.parseContent(for: book, fileStorage: fileStorage) else {
-            return 0
-        }
-        return content.content.progress(of: position)
-    }
-
     func coverData(for id: BookID) async -> Data? {
         (try? await store.coverData(for: id)) ?? nil
     }
@@ -94,28 +82,77 @@ final actor BookManager: BookProvidable, BookManageable {
         guard let format else { throw BookImportError.unsupportedFile }
 
         let bookID = BookID()
-        let fileName = try fileStorage.importBook(from: url, id: bookID, format: format)
+        let tempFileName = "\(bookID.rawValue.uuidString).tmp.\(format.rawValue)"
+        let tempDestination = fileStorage.directory.appendingPathComponent(tempFileName)
+
+        // Copy to a temporary file first so we can parse/validate it.
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+
+        // Check source file size before copying (reject oversized uploads).
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+           let size = attrs[.size] as? Int, size > MAX_BOOK_UNCOMPRESSED {
+            throw BookImportError.unreadable("file exceeds size limit")
+        }
+
+        do {
+            if FileManager.default.fileExists(atPath: tempDestination.path) {
+                try FileManager.default.removeItem(at: tempDestination)
+            }
+            try FileManager.default.copyItem(at: url, to: tempDestination)
+        } catch {
+            throw BookImportError.unreadable("could not copy file for validation")
+        }
+
+        // Parse and validate the temporary file.
+        let tempBook = Book(
+            id: bookID,
+            title: Self.humanizeFileName(url.deletingPathExtension().lastPathComponent),
+            format: format,
+            fileName: tempFileName
+        )
+        let parsed: (content: BookContent, coverData: Data?)
+        do {
+            parsed = try Self.parseContent(for: tempBook, fileStorage: fileStorage)
+        } catch {
+            // Clean up temp file on parse failure.
+            try? FileManager.default.removeItem(at: tempDestination)
+            throw BookImportError.unreadable("could not parse \(format.rawValue) file: \(error)")
+        }
+        // Reject books with no readable chapters/blocks (e.g. whitespace-only TXT,
+        // FB2 with title-only sections). They would crash on open via clamped().
+        guard !parsed.content.chapters.isEmpty,
+              parsed.content.chapters.contains(where: { !$0.blocks.isEmpty }) else {
+            try? FileManager.default.removeItem(at: tempDestination)
+            throw BookImportError.unreadable("book has no readable content")
+        }
+
+        // Rename temp file to final UUID-based name.
+        let finalFileName = "\(bookID.rawValue.uuidString).\(format.rawValue)"
+        let finalDestination = fileStorage.directory.appendingPathComponent(finalFileName)
+        do {
+            try FileManager.default.moveItem(at: tempDestination, to: finalDestination)
+        } catch {
+            try? FileManager.default.removeItem(at: tempDestination)
+            throw BookImportError.unreadable("could not finalize import")
+        }
 
         var book = Book(
             id: bookID,
             title: Self.humanizeFileName(url.deletingPathExtension().lastPathComponent),
             format: format,
-            fileName: fileName
+            fileName: finalFileName
         )
-
-        // Extract metadata + cover eagerly so the library shows them;
-        // full parse happens lazily when the reader opens the book.
-        // A file that does not parse is a dead book: it shows up in the library
-        // and then fails to open. Reject the import instead of storing it.
-        guard let parsed = try? Self.parseContent(for: book, fileStorage: fileStorage) else {
-            fileStorage.deleteBook(book)
-            throw BookImportError.unreadable("could not parse \(format.rawValue) file")
-        }
         if let title = parsed.content.title, !title.isEmpty { book.title = title }
         book.author = parsed.content.author
         try await store.save(book)
         if let cover = parsed.coverData {
-            try? await store.saveCoverData(cover, for: bookID)
+            do {
+                try await store.saveCoverData(cover, for: bookID)
+            } catch {
+                // Cover is non-critical; log but don't fail the import.
+                print("BookManager: failed to save cover for \(bookID): \(error)")
+            }
         }
         await refresh()
         eventBus.publish(.bookImported(format: format))
@@ -126,8 +163,9 @@ final actor BookManager: BookProvidable, BookManageable {
         guard let book = try await store.fetch(id: id) else {
             throw BookOperationError.deleteFailed
         }
-        fileStorage.deleteBook(book)
+        // Delete DB row first; if that fails, the file remains (safer than orphan row).
         try await store.delete(id: id)
+        fileStorage.deleteBook(book)
         await refresh()
     }
 

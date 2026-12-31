@@ -82,6 +82,7 @@ final actor BookmarkManager: BookmarkProvidable, BookmarkManageable {
         asNote: Bool
     ) async throws -> Bookmark {
         var highlight = Bookmark.highlight(bookID, at: position, text: text)
+        var createdNoteID: NoteID?
 
         if asNote, let noteWriter {
             let note = Note(
@@ -89,11 +90,20 @@ final actor BookmarkManager: BookmarkProvidable, BookmarkManageable {
                 content: NoteContent("\"\(text)\"\n\n— \(bookTitle), \(location)")
             )
             try await noteWriter.add(note)
+            createdNoteID = note.id
             highlight.noteID = note.id
         }
 
-        try await store.save(highlight)
-        eventBus.publish(.bookmarkCreated(type: .highlight))
+        do {
+            try await store.save(highlight)
+            eventBus.publish(.bookmarkCreated(type: .highlight))
+        } catch {
+            // Bookmark save failed — clean up the note we just created.
+            if let noteID = createdNoteID, let noteWriter {
+                try? await noteWriter.delete(with: noteID)
+            }
+            throw error
+        }
         return highlight
     }
 }

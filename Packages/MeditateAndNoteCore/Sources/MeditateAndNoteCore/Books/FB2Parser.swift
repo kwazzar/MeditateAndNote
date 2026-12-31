@@ -21,6 +21,7 @@ public struct FB2Parser: Sendable {
     public func parse(_ data: Data) throws -> ParseResult {
         let delegate = Delegate()
         let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         guard parser.parse(), let content = delegate.content() else {
             throw BookParseError.invalidFormat(parser.parserError?.localizedDescription ?? "no content")
@@ -36,11 +37,16 @@ public enum BookParseError: Error, Sendable {
     case invalidFormat(String)
 }
 
+/// Cap total base64 binary payload retained during FB2 parse (prevents OOM on large images).
+/// Only the cover image is ever used; other binaries are discarded once cap is hit.
+private let MAX_BINARIES_TOTAL = 8 * 1024 * 1024 // 8 MB base64 ~ 6 MB decoded
+
 private final class Delegate: NSObject, XMLParserDelegate {
     var title: String?
     var authorParts: [String] = []
     var coverHref: String?
     var binaries: [String: String] = [:]
+    private var binariesTotalBytes = 0
 
     /// FB2 carries the translation title in `title-info` and the original
     /// language title in `src-title-info`. The first one is the book's title;
@@ -142,7 +148,12 @@ private final class Delegate: NSObject, XMLParserDelegate {
             }
         case "binary":
             if let id = currentBinaryID {
-                binaries[id] = buffer
+                let base64 = buffer
+                // Cap total retained binary payload; discard excess (only cover is used).
+                if binariesTotalBytes + base64.count <= MAX_BINARIES_TOTAL {
+                    binaries[id] = base64
+                    binariesTotalBytes += base64.count
+                }
                 currentBinaryID = nil
             }
             captureTarget = nil

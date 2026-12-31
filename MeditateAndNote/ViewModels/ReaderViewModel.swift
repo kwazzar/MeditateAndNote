@@ -22,6 +22,8 @@ final class ReaderViewModel {
     var currentPage: Int = 0
     private(set) var isLoading = true
     private(set) var loadFailed = false
+    /// Last write error (bookmark, highlight, position save). Cleared on next write attempt.
+    var lastWriteError: Error?
 
     /// The book's chapters with the page each one starts on.
     private(set) var tableOfContents: [ChapterEntry] = []
@@ -109,29 +111,44 @@ final class ReaderViewModel {
     }
 
     func addBookmark() async {
+        lastWriteError = nil
         let mark = Bookmark.page(bookID, at: currentPosition())
-        try? await bookmarks.add(mark)
-        await loadMarks()
+        do {
+            try await bookmarks.add(mark)
+            await loadMarks()
+        } catch {
+            lastWriteError = error
+        }
     }
 
     func deleteMark(_ mark: Bookmark) async {
-        try? await bookmarks.delete(id: mark.id)
-        await loadMarks()
+        lastWriteError = nil
+        do {
+            try await bookmarks.delete(id: mark.id)
+            await loadMarks()
+        } catch {
+            lastWriteError = error
+        }
     }
 
     /// Highlights a line and optionally writes a note with the passage.
     func createHighlight(line: String, lineIndex: Int, asNote: Bool) async {
+        lastWriteError = nil
         let position = position(ofLineAt: lineIndex)
         let location = "page \(currentPage + 1)"
-        try? await bookmarks.createHighlight(
-            bookID: bookID,
-            position: position,
-            text: line,
-            bookTitle: book?.title ?? "",
-            location: location,
-            asNote: asNote
-        )
-        await loadMarks()
+        do {
+            try await bookmarks.createHighlight(
+                bookID: bookID,
+                position: position,
+                text: line,
+                bookTitle: book?.title ?? "",
+                location: location,
+                asNote: asNote
+            )
+            await loadMarks()
+        } catch {
+            lastWriteError = error
+        }
     }
 
     // MARK: - Navigation
@@ -199,7 +216,12 @@ final class ReaderViewModel {
         let position = PaginationEngine(measurer: UITextMeasurer(fontSize: settings.fontSize))
             .position(atPage: currentPage, in: paginated)
         Task {
-            try? await manager.saveReadingPosition(position, for: bookID)
+            do {
+                try await manager.saveReadingPosition(position, for: bookID)
+            } catch {
+                // Position save is best-effort; log but don't surface to UI.
+                print("ReaderViewModel: failed to save reading position: \(error)")
+            }
         }
     }
 

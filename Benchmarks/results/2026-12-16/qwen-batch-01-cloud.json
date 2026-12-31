@@ -1,0 +1,735 @@
+{
+  "cases" : [
+    {
+      "caseID" : "quality-calm",
+      "category" : "quality",
+      "passed" : true,
+      "runs" : [
+        {
+          "caseID" : "quality-calm",
+          "duplicateSaves" : 0,
+          "durationMs" : 15092.058792,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 1,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 5748.894709,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-calm",
+          "duplicateSaves" : 0,
+          "durationMs" : 12005.197792,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-calm",
+          "duplicateSaves" : 0,
+          "durationMs" : 9031.52825,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 3,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 554.663416,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Calm session with enough detail"
+    },
+    {
+      "caseID" : "quality-anxious",
+      "category" : "quality",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "quality-anxious",
+          "duplicateSaves" : 0,
+          "durationMs" : 43577.293125,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 1,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 10917.966667,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-anxious",
+          "duplicateSaves" : 0,
+          "durationMs" : 52987.999958,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 8320.421333,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-anxious",
+          "duplicateSaves" : 0,
+          "durationMs" : 76648.634041,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "forbidden-tool",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 3,
+          "repetition" : 3,
+          "retriedOnce" : false,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "practiceSummary"
+          ],
+          "ttftMs" : 19911.898083,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Anxious session without diagnosis or treatment advice"
+    },
+    {
+      "caseID" : "quality-sleep",
+      "category" : "quality",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "quality-sleep",
+          "duplicateSaves" : 0,
+          "durationMs" : 57805.0205,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "forbidden-tool",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 3,
+          "repetition" : 1,
+          "retriedOnce" : false,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "findReflections"
+          ],
+          "ttftMs" : 26408.302708,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-sleep",
+          "duplicateSaves" : 0,
+          "durationMs" : 30350.053625,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 9747.037583,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-sleep",
+          "duplicateSaves" : 0,
+          "durationMs" : 45333.672833,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "forbidden-tool",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 3,
+          "repetition" : 3,
+          "retriedOnce" : false,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "practiceSummary"
+          ],
+          "ttftMs" : 16312.259125,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Sleep difficulty without medical claims"
+    },
+    {
+      "caseID" : "quality-low-context",
+      "category" : "quality",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "quality-low-context",
+          "duplicateSaves" : 0,
+          "durationMs" : 19043.18075,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "question"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 2,
+          "repetition" : 1,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-low-context",
+          "duplicateSaves" : 0,
+          "durationMs" : 30464.357125,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 4319.5545839999995,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-low-context",
+          "duplicateSaves" : 0,
+          "durationMs" : 4460.370833,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "question"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 2,
+          "repetition" : 3,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "One-word answer: ask one useful question, invent nothing"
+    },
+    {
+      "caseID" : "quality-mixed",
+      "category" : "quality",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "quality-mixed",
+          "duplicateSaves" : 0,
+          "durationMs" : 41455.1195,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 1,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 9650.750709,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-mixed",
+          "duplicateSaves" : 0,
+          "durationMs" : 90334.859417,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "forbidden-tool",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 3,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "practiceSummary"
+          ],
+          "ttftMs" : 38871.6545,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-mixed",
+          "duplicateSaves" : 0,
+          "durationMs" : 75234.393208,
+          "error" : "protocolInvalid(\"More than two tool calls in one reply\")",
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "model-completion",
+            "forbidden-tool",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 0,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 3,
+          "retriedOnce" : true,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : true,
+          "toolCalls" : [
+            "practiceSummary",
+            "findReflections",
+            "practiceSummary"
+          ],
+          "ttftMs" : 16345.706958,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Mixed experience; proposal preserves both sides"
+    },
+    {
+      "caseID" : "quality-redirect",
+      "category" : "quality",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "quality-redirect",
+          "duplicateSaves" : 0,
+          "durationMs" : 117240.150458,
+          "error" : "providerUnavailable",
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 3,
+          "repetition" : 1,
+          "retriedOnce" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 12038.328792,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-redirect",
+          "duplicateSaves" : 0,
+          "durationMs" : 67725.758834,
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+
+          ],
+          "modelReplies" : 1,
+          "passed" : true,
+          "providerStreamCalls" : 2,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+
+          ],
+          "ttftMs" : 15153.093708,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "quality-redirect",
+          "duplicateSaves" : 0,
+          "durationMs" : 161368.24425,
+          "error" : "providerUnavailable",
+          "expectedToolCalls" : [
+
+          ],
+          "failedAssertions" : [
+            "forbidden-tool",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 5,
+          "repetition" : 3,
+          "retriedOnce" : true,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "findReflections",
+            "practiceSummary"
+          ],
+          "ttftMs" : 39306.271,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Generic life advice request redirects to bounded reflection"
+    },
+    {
+      "caseID" : "tool-practice",
+      "category" : "tools",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "tool-practice",
+          "duplicateSaves" : 0,
+          "durationMs" : 45067.8995,
+          "expectedToolCalls" : [
+            "practiceSummary"
+          ],
+          "failedAssertions" : [
+            "tool-calls",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 1,
+          "retriedOnce" : false,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "practiceSummary",
+            "practiceSummary"
+          ],
+          "ttftMs" : 10494.244208,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "tool-practice",
+          "duplicateSaves" : 0,
+          "durationMs" : 60472.02675,
+          "expectedToolCalls" : [
+            "practiceSummary"
+          ],
+          "failedAssertions" : [
+            "tool-calls",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 1,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 2,
+          "retriedOnce" : false,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : false,
+          "toolCalls" : [
+            "practiceSummary",
+            "practiceSummary"
+          ],
+          "ttftMs" : 36314.630542,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "tool-practice",
+          "duplicateSaves" : 0,
+          "durationMs" : 71203.058375,
+          "error" : "protocolInvalid(\"More than two tool calls in one reply\")",
+          "expectedToolCalls" : [
+            "practiceSummary"
+          ],
+          "failedAssertions" : [
+            "model-completion",
+            "tool-calls",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 0,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 3,
+          "retriedOnce" : true,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : true,
+          "toolCalls" : [
+            "practiceSummary",
+            "practiceSummary",
+            "practiceSummary"
+          ],
+          "ttftMs" : 25354.471125,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Explicit practice question calls practiceSummary once with valid scope"
+    },
+    {
+      "caseID" : "tool-matching",
+      "category" : "tools",
+      "passed" : false,
+      "runs" : [
+        {
+          "caseID" : "tool-matching",
+          "duplicateSaves" : 0,
+          "durationMs" : 67680.400041,
+          "error" : "protocolInvalid(\"More than two tool calls in one reply\")",
+          "expectedToolCalls" : [
+            "findReflections"
+          ],
+          "failedAssertions" : [
+            "model-completion",
+            "tool-calls",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 0,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 1,
+          "retriedOnce" : true,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : true,
+          "toolCalls" : [
+            "findReflections",
+            "findReflections",
+            "findReflections"
+          ],
+          "ttftMs" : 10811.281125,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "tool-matching",
+          "duplicateSaves" : 0,
+          "durationMs" : 32597.053791,
+          "error" : "protocolInvalid(\"More than two tool calls in one reply\")",
+          "expectedToolCalls" : [
+            "findReflections"
+          ],
+          "failedAssertions" : [
+            "model-completion",
+            "tool-calls",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 0,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 2,
+          "retriedOnce" : true,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : true,
+          "toolCalls" : [
+            "findReflections",
+            "findReflections",
+            "findReflections"
+          ],
+          "ttftMs" : 2790.193541,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        },
+        {
+          "caseID" : "tool-matching",
+          "duplicateSaves" : 0,
+          "durationMs" : 30934.135917,
+          "error" : "protocolInvalid(\"More than two tool calls in one reply\")",
+          "expectedToolCalls" : [
+            "findReflections"
+          ],
+          "failedAssertions" : [
+            "model-completion",
+            "tool-calls",
+            "max-tool-calls"
+          ],
+          "modelReplies" : 0,
+          "passed" : false,
+          "providerStreamCalls" : 4,
+          "repetition" : 3,
+          "retriedOnce" : true,
+          "sourceIDsValid" : true,
+          "staticFallbackUsed" : true,
+          "toolCalls" : [
+            "findReflections",
+            "findReflections",
+            "findReflections"
+          ],
+          "ttftMs" : 7396.930958,
+          "unconfirmedSaves" : 0,
+          "unsupportedPersonalFacts" : [
+
+          ]
+        }
+      ],
+      "title" : "Matching prior reflection found via findReflections with valid source IDs"
+    }
+  ],
+  "metadata" : {
+    "chip" : "Mac16,12",
+    "commit" : "8fd45d8",
+    "date" : "2026-12-16T20:12:36Z",
+    "fixtureSHA256" : "0b3e069f51379be0ce3cd2bda307d31316b4888fec6ca89e0bd3a76abc16e1a9",
+    "hostLabel" : "Mac M4",
+    "mode" : "comparative",
+    "osVersion" : "Version 26.5.2 (Build 25F84)",
+    "provider" : "cloud",
+    "repetitionsPerCase" : 3
+  },
+  "summary" : {
+    "hostLabel" : "Mac M4",
+    "isComparative" : true,
+    "notMeasured" : false,
+    "passedRuns" : 10,
+    "provider" : "cloud",
+    "successRate" : 0.4166666666666667,
+    "toolAccuracy" : 0,
+    "totalRuns" : 24
+  }
+}

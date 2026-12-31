@@ -306,18 +306,17 @@ public func Java_com_mn_android_data_StreakHeaderSource_read(
     let days = [Int64](fromJNI: dayStartMillis, in: environment)
     let snapshot = KotlinStreakActivityStore().load()
 
-    // Swift-on-Android resolves TimeZone.current to UTC (no tzdata); the JVM
-    // passes its current offset so day buckets match what Kotlin displays.
-    var calendar = Calendar(identifier: .gregorian)
-    calendar.timeZone = TimeZone(secondsFromGMT: Int(tzOffsetMinutes) * 60) ?? .current
+    // Stored activity dates are UTC-midnight of the local date (normalized at write).
+    // Convert each local day-start to UTC-midnight for comparison.
+    var utcCalendar = Calendar(identifier: .gregorian)
+    utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
 
     var med = [Int64](repeating: 0, count: days.count)
     var note = [Int64](repeating: 0, count: days.count)
     for (i, millis) in days.enumerated() {
-        let day = Date(timeIntervalSince1970: Double(millis) / 1000.0)
-        let activity = snapshot?.activities.first {
-            calendar.isDate($0.date, inSameDayAs: day)
-        }
+        let localDayStart = Date(timeIntervalSince1970: Double(millis) / 1000.0)
+        let utcDayKey = utcCalendar.startOfDay(for: localDayStart)
+        let activity = snapshot?.activities.first { $0.date == utcDayKey }
         med[i] = activity?.hasMeditation == true ? 1 : 0
         note[i] = activity?.hasNote == true ? 1 : 0
     }
@@ -353,6 +352,10 @@ public func Java_com_mn_android_debug_NativeProbe_streakHeaderProbe(
         calendar.date(byAdding: .day, value: -offset, to: today)!
     }
 
+    // UTC calendar for looking up normalized day keys.
+    var utcCalendar = Calendar(identifier: .gregorian)
+    utcCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
+
     do {
         try store.saveSync(StreakSnapshot(
             activities: [
@@ -372,11 +375,11 @@ public func Java_com_mn_android_debug_NativeProbe_streakHeaderProbe(
         ))
 
         // Same lookup the header thunk does, over the same last-7-days window.
+        // Use UTC-normalized keys for comparison.
         for offset in (0..<7) {
             let dayDate = day(6 - offset)
-            let activity = store.load()?.activities.first {
-                calendar.isDate($0.date, inSameDayAs: dayDate)
-            }
+            let utcDayKey = utcCalendar.startOfDay(for: dayDate)
+            let activity = store.load()?.activities.first { $0.date == utcDayKey }
             let med = activity?.hasMeditation == true ? 1 : 0
             let note = activity?.hasNote == true ? 1 : 0
 

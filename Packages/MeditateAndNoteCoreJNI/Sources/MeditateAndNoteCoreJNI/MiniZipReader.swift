@@ -15,6 +15,11 @@
 import CZlib
 import Foundation
 
+/// Size caps to prevent zip-bomb / OOM on malicious EPUBs.
+/// 64 MB per entry, 200 MB total book — generous for real books, tiny for attack payloads.
+private let MAX_ENTRY_UNCOMPRESSED = 64 * 1024 * 1024
+private let MAX_BOOK_UNCOMPRESSED = 200 * 1024 * 1024
+
 struct MiniZipEntry {
     let path: String
     let compressionMethod: UInt16
@@ -33,22 +38,31 @@ struct MiniZipReader {
         case entryNotFound
         case unsupportedEntry
         case inflateFailed
+        case sizeLimitExceeded
     }
 
     init(url: URL) throws {
         guard let data = try? Data(contentsOf: url) else {
             throw ZipError.tooSmall
         }
+        // Cap total archive size before loading into memory.
+        let totalSize = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
+        if totalSize > MAX_BOOK_UNCOMPRESSED { throw ZipError.sizeLimitExceeded }
         self.data = [UInt8](data)
         self.entries = try Self.readCentralDirectory(self.data)
+        // Validate sum of declared uncompressed sizes doesn't exceed cap.
+        let sumUncompressed = entries.reduce(0) { $0 + $1.uncompressedSize }
+        if sumUncompressed > MAX_BOOK_UNCOMPRESSED { throw ZipError.sizeLimitExceeded }
     }
 
     func entry(named path: String) -> MiniZipEntry? {
         entries.first { $0.path == path }
     }
 
-    /// Decompresses one entry. Returns nil when the entry is missing or malformed.
+    /// Decompresses one entry. Returns nil when the entry is missing, malformed, or exceeds size caps.
     func read(_ entry: MiniZipEntry) -> Data? {
+        // Reject oversized entries before any allocation.
+        if entry.uncompressedSize > MAX_ENTRY_UNCOMPRESSED { return nil }
         // Local header: 30 fixed bytes + name length + extra length.
         let header = 30
         guard entry.localHeaderOffset + header + 4 <= data.count else { return nil }
@@ -123,8 +137,9 @@ struct MiniZipReader {
     // MARK: - Inflate
 
     private static func inflate(_ compressed: ArraySlice<UInt8>, expectedSize: Int) -> Data? {
+        guard expectedSize <= MAX_ENTRY_UNCOMPRESSED else { return nil }
         var source = Array(compressed)
-        var output = Data(count: max(expectedSize, 0))
+        var output = Data(count: expectedSize)
         let sourceCount = source.count
         let outputCount = output.count
 

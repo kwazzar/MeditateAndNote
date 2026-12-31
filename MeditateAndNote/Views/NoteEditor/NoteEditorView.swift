@@ -145,9 +145,9 @@ private extension NoteEditorView {
                 }
 
                 HStack(spacing: 12) {
-                    if vm.canAccept, vm.hasPending {
+                    if vm.canAccept, vm.hasPending, let session = vm.sessions.first {
                         Button {
-                            Task { await vm.acceptAll(from: vm.sessions.first!) }
+                            Task { await vm.acceptAll(from: session) }
                         } label: {
                             Label("Accept All", systemImage: "checkmark.all")
                                 .font(.caption.weight(.semibold))
@@ -239,16 +239,16 @@ private extension NoteEditorView {
             // accepted check must not fall through and offer Remove for it —
             // rejecting a never-accepted suggestion is a no-op that looks
             // like a dead button.
-            if state == .accepted {
+            if state == .accepted, let session = vm.sessions.first {
                 Button {
-                    Task { await vm.reject(suggestion, from: vm.sessions.first!) }
+                    Task { await vm.reject(suggestion, from: session) }
                 } label: {
                     Label("Remove", systemImage: "xmark.circle")
                         .font(.caption2.weight(.semibold))
                 }
-            } else if vm.canAccept {
+            } else if vm.canAccept, let session = vm.sessions.first {
                 Button {
-                    Task { await vm.accept(suggestion, from: vm.sessions.first!) }
+                    Task { await vm.accept(suggestion, from: session) }
                 } label: {
                     Label("Accept", systemImage: "plus.circle")
                         .font(.caption2.weight(.semibold))

@@ -30,12 +30,14 @@ object StreakHeaderSource {
      * streak. [dayStartMillis] must hold start-of-day millis in the local zone,
      * oldest first. Buffers belong to Kotlin: Swift cannot replace an
      * out-param reference, so both flag arrays are allocated here.
+     *
+     * The JNI implementation now normalizes both stored and queried dates to
+     * UTC-midnight of the local date, so no timezone offset is required.
      */
     external fun read(
         dayStartMillis: LongArray,
         medFlags: LongArray,
-        noteFlags: LongArray,
-        tzOffsetMinutes: Int,
+        noteFlags: LongArray
     ): Long
 
     /** 7 day-start millis for the local zone, oldest first, today last. */
@@ -50,33 +52,10 @@ object StreakHeaderSource {
     fun readHeader(): Header {
         val med = LongArray(7)
         val note = LongArray(7)
-        // Swift-on-Android resolves TimeZone.current to UTC (no tzdata), so the
-        // JVM passes its current offset — same rule as ReminderScheduleSource.
-        val tzOffsetMinutes = (currentUtcOffsetMillis() / 60_000).toInt()
-        val streak = read(last7DayStartMillis(), med, note, tzOffsetMinutes)
+        val streak = read(last7DayStartMillis(), med, note)
         return Header(
             currentStreak = streak.toInt(),
             dayFlags = med.zip(note) { m, n -> DayFlags(m == 1L, n == 1L) },
         )
     }
 }
-
-/** Offset the JNI bridge expects: the JVM's offset right now, not at midnight. */
-internal fun currentUtcOffsetMillis(): Long =
-    java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()).toLong()
-
-/**
- * Start-of-day millis for [date], bucketed with a fixed [offsetMillis].
- *
- * Swift-on-Android has no tzdata and resolves `TimeZone.current` to UTC, so
- * every streak JNI call passes the JVM's *current* offset instead. Kotlin must
- * use that same fixed offset here: `ZoneId` rules would pick the offset in
- * force at midnight, which on a DST-transition day is one hour off and drops
- * today's mark into the neighbouring cell.
- *
- * ponytail: fixed offset, so a day split by a DST change can bucket an
- * activity written before the change into the adjacent cell. Pass a real zone
- * id (or ship tzdata to Swift) if that matters.
- */
-internal fun localDayStartMillis(date: LocalDate, offsetMillis: Long): Long =
-    date.toEpochDay() * 86_400_000L - offsetMillis

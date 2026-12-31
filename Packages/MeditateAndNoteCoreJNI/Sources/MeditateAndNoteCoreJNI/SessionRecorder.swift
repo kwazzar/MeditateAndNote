@@ -35,20 +35,31 @@ private func persistSession(
         logger.warning("SessionRecorder: save failed: \(error)")
         return nil
     }
-    // Best effort: the session payload is already persisted; a streak-write
-    // failure only delays the streak header update until the next save.
-    do {
-        let streak = KotlinStreakActivityStore()
-        let marked = streakMarkMeditation(
-            streak.load()
-                ?? StreakSnapshot(activities: [], currentStreak: 0, longestStreak: 0, lastCountedDay: nil),
-            completedAt: session.completedAt,
-            calendar: calendar
-        )
-        try streak.saveSync(marked)
-    } catch {
-        logger.warning("SessionRecorder: streak update failed: \(error)")
+    // The session is persisted; now update streak for the session's day.
+    // Retry up to 3 times with short delays — a transient failure (disk full,
+    // SharedPreferences contention) should not permanently lose the streak day.
+    var marked: StreakSnapshot?
+    for attempt in 1...3 {
+        do {
+            let streak = KotlinStreakActivityStore()
+            marked = streakMarkMeditation(
+                streak.load()
+                    ?? StreakSnapshot(activities: [], currentStreak: 0, longestStreak: 0, lastCountedDay: nil),
+                completedAt: session.completedAt,
+                calendar: calendar
+            )
+            try streak.saveSync(marked!)
+            break
+        } catch {
+            logger.warning("SessionRecorder: streak update failed (attempt \(attempt)/3): \(error)")
+            if attempt < 3 {
+                try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
+            }
+        }
     }
+    // If all retries failed, the streak day will be missing until a future
+    // session on the same day triggers another update. This is a known
+    // limitation — a robust fix would persist a pending-streak marker.
     return session
 }
 

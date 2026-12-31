@@ -18,16 +18,6 @@ public protocol EmbeddingService: Sendable {
     func embed(_ text: String) async throws -> [Float]
 }
 
-// MARK: - Unavailable stub (tests, previews, unsupported languages)
-
-public struct DisabledEmbeddingService: EmbeddingService {
-    public var isAvailable: Bool { false }
-
-    public func embed(_ text: String) async throws -> [Float] {
-        throw EmbeddingError.modelUnavailable
-    }
-}
-
 public enum EmbeddingError: Error {
     case modelUnavailable
 }

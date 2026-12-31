@@ -68,6 +68,7 @@ public struct EPUBParser: Sendable {
     private static func opfPath(in containerData: Data) throws -> String {
         let delegate = ContainerDelegate()
         let parser = XMLParser(data: containerData)
+        parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         guard parser.parse(), let path = delegate.rootFilePath, !path.isEmpty else {
             throw BookParseError.invalidFormat("container.xml has no rootfile")
@@ -78,6 +79,7 @@ public struct EPUBParser: Sendable {
     private static func parseOPF(_ data: Data) throws -> OPF {
         let delegate = OPFDelegate()
         let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         guard parser.parse() else {
             throw BookParseError.invalidFormat("malformed OPF: \(parser.parserError?.localizedDescription ?? "unknown")")
@@ -182,6 +184,7 @@ public struct EPUBParser: Sendable {
     private static func parseDocument(_ data: Data, title: String?) -> BookChapter {
         let delegate = XHTMLDelegate()
         let parser = XMLParser(data: data)
+        parser.shouldResolveExternalEntities = false
         parser.delegate = delegate
         if parser.parse(), !delegate.blocks.isEmpty {
             return BookChapter(title: title, blocks: delegate.blocks)
@@ -263,9 +266,12 @@ public struct EPUBParser: Sendable {
     }
 
     private static func resolve(_ baseDir: String, _ href: String) -> String {
-        let path = href.split(separator: "?").first.map(String.init) ?? href
-        if baseDir.isEmpty { return path }
-        let components = path.split(separator: "/").map(String.init)
+        // Strip fragment (#...) and query (?...), then percent-decode.
+        let rawPath = href.split(separator: "#").first.map(String.init) ?? href
+        let path = rawPath.split(separator: "?").first.map(String.init) ?? rawPath
+        let decoded = path.removingPercentEncoding ?? path
+        if baseDir.isEmpty { return decoded }
+        let components = decoded.split(separator: "/").map(String.init)
         var result = baseDir.split(separator: "/").map(String.init)
         for component in components {
             if component == ".." {

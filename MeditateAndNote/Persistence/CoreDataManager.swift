@@ -37,6 +37,11 @@ final class CoreDataManager: @unchecked Sendable {
 
     var viewContext: NSManagedObjectContext { container.viewContext }
 
+    /// Non-nil if the persistent store failed to load and the manager
+    /// fell back to an in-memory store. The app should check this and
+    /// present a data-unavailable UI instead of silently losing writes.
+    private(set) var storeLoadError: Error?
+
     convenience init() {
         self.init(inMemory: false)
     }
@@ -64,19 +69,10 @@ final class CoreDataManager: @unchecked Sendable {
         container.loadPersistentStores { [logger] storeDescription, error in
             if let error {
                 logger.error("Core Data store failed to load — \(error.localizedDescription)")
-
-                // Fall back to an in-memory store so the app stays usable
-                // for the current session instead of crashing at launch.
-                let description = NSPersistentStoreDescription()
-                description.type = NSInMemoryStoreType
-                self.container.persistentStoreDescriptions = [description]
-
-                self.container.loadPersistentStores { description, fallbackError in
-                    if let fallbackError {
-                        logger.error("In-memory fallback also failed — \(fallbackError.localizedDescription)")
-                        fatalError("Unresolved Core Data error: \(fallbackError)")
-                    }
-                }
+                // Do NOT silently fall back to in-memory. Record the error so the
+                // app can surface a data-unavailable state. Writes will then fail
+                // with the underlying CoreData error instead of vanishing on quit.
+                self.storeLoadError = error
             }
         }
 

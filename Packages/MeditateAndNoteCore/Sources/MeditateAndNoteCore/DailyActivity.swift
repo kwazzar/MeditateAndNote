@@ -24,6 +24,8 @@ public enum CoreDayState: Hashable, Sendable {
 public struct DailyActivity: Identifiable, Hashable, Sendable, Codable {
     public var id: Date { date }
 
+    /// The exact timestamp when this activity was recorded.
+    /// Used as identity; for streak bucketing use `normalizedDayKey`.
     public let date: Date
     public var hasMeditation: Bool
     public var hasNote: Bool
@@ -42,6 +44,14 @@ public struct DailyActivity: Identifiable, Hashable, Sendable, Codable {
         self.hasNote = hasNote
         self.meditationTime = meditationTime
         self.noteTime = noteTime
+    }
+
+    /// Returns the UTC-midnight instant for the local calendar day of `date`.
+    /// This is the canonical day key used for streak storage/comparison.
+    public static func normalizedDayKey(for date: Date) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        return calendar.startOfDay(for: date)
     }
 
     public var isComplete: Bool { hasMeditation && hasNote }

@@ -10,14 +10,20 @@ import Foundation
 import MeditateAndNoteCore
 import ZIPFoundation
 
+/// Size caps to prevent zip-bomb / OOM on malicious books.
+/// 64 MB per entry, 200 MB total book — same as Android MiniZipReader.
+internal let MAX_ENTRY_UNCOMPRESSED = 64 * 1024 * 1024
+internal let MAX_BOOK_UNCOMPRESSED = 200 * 1024 * 1024
+
 struct BookFileStorage: Sendable {
 
     enum StorageError: Error {
         case fileMissing
         case copyFailed
+        case sizeLimitExceeded
     }
 
-    private let directory: URL
+    internal let directory: URL
 
     init(directory: URL? = nil) {
         if let directory {
@@ -38,6 +44,12 @@ struct BookFileStorage: Sendable {
 
         let accessed = sourceURL.startAccessingSecurityScopedResource()
         defer { if accessed { sourceURL.stopAccessingSecurityScopedResource() } }
+
+        // Check source file size before copying (reject oversized uploads).
+        if let attrs = try? FileManager.default.attributesOfItem(atPath: sourceURL.path),
+           let size = attrs[.size] as? Int, size > MAX_BOOK_UNCOMPRESSED {
+            throw StorageError.sizeLimitExceeded
+        }
 
         do {
             if FileManager.default.fileExists(atPath: destination.path) {
@@ -63,10 +75,14 @@ struct BookFileStorage: Sendable {
         guard let data = try? Data(contentsOf: url) else {
             throw StorageError.fileMissing
         }
+        if data.count > MAX_BOOK_UNCOMPRESSED {
+            throw StorageError.sizeLimitExceeded
+        }
         return data
     }
 
     /// File accessor for `EPUBParser`: decompresses a single zip entry.
+    /// Caps accumulated data at MAX_ENTRY_UNCOMPRESSED to prevent zip-bomb OOM.
     func entryLoader(for book: Book) -> @Sendable (String) -> Data? {
         let archiveURL = fileURL(for: book)
         return { path in
@@ -74,10 +90,19 @@ struct BookFileStorage: Sendable {
                   let entry = archive[path] else {
                 return nil
             }
+            // Check declared uncompressed size before extracting.
+            if Int(entry.uncompressedSize) > MAX_ENTRY_UNCOMPRESSED {
+                return nil
+            }
             var data = Data()
+            data.reserveCapacity(min(Int(entry.uncompressedSize), MAX_ENTRY_UNCOMPRESSED))
             let bufferSize = 64 * 1024
             do {
                 _ = try archive.extract(entry, bufferSize: bufferSize) { chunk in
+                    if data.count + chunk.count > MAX_ENTRY_UNCOMPRESSED {
+                        // Stop extracting once cap is reached.
+                        return
+                    }
                     data.append(chunk)
                 }
             } catch {

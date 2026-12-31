@@ -61,11 +61,5 @@ import MeditateAndNoteCore
         try store.deleteAPIKey()
     }
 
-    var apiKey: String? {
-        get { store.getAPIKey() }
-        set {
-            guard let newValue else { return }
-            try? store.saveAPIKey(newValue)
-        }
-    }
+    var apiKey: String? { store.getAPIKey() }
 }

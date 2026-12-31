@@ -25,36 +25,6 @@ private struct BreathingEffect: ViewModifier {
     }
 }
 
-struct MeditateButtonIcon: View {
-    @Environment(ThemeManager.self) private var themeManager
-    
-    var body: some View {
-        ZStack {
-            ForEach(0..<3, id: \.self) { i in
-                Circle()
-                    .stroke(themeManager.current.accentColor.opacity(0.15 - Double(i) * 0.04), lineWidth: 2)
-                    .frame(width: 160 + CGFloat(i * 28), height: 160 + CGFloat(i * 28))
-            }
-            Circle()
-                .fill(
-                    RadialGradient(
-                        colors: [themeManager.current.accentColor, themeManager.current.accentColor.opacity(0.8), themeManager.current.accentButton.opacity(0.6)],
-                        center: .center,
-                        startRadius: 20,
-                        endRadius: 90
-                    )
-                )
-                .frame(width: 140, height: 140)
-                .overlay(
-                    Image(systemName: "wind")
-                        .font(.system(size: 48, weight: .thin))
-                        .foregroundStyle(themeManager.current.buttonText)
-                )
-                .shadow(color: themeManager.current.accentColor.opacity(0.35), radius: 24, y: 8)
-        }
-    }
-}
-
 extension MainTheme {
     var meditateButtonStyle: MeditateThemeButtonStyle {
         MeditateThemeButtonStyle(theme: self)

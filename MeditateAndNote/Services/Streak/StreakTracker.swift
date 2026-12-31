@@ -22,6 +22,7 @@ struct ActivityHistory {
 // MARK: - StreakEngine (pure domain logic)
 
 struct StreakEngine {
+    /// UTC calendar for day arithmetic on UTC-midnight day keys.
     private let calendar: Calendar
     private(set) var dailyActivities: [Date: DailyActivity] = [:]
     private(set) var currentStreak: Int = 0
@@ -29,7 +30,10 @@ struct StreakEngine {
     private(set) var lastCountedDay: Date?
 
     init(calendar: Calendar, snapshot: StreakSnapshot? = nil) {
-        self.calendar = calendar
+        // Day keys are UTC-midnight; use UTC calendar for all day arithmetic.
+        var utcCal = Calendar(identifier: .gregorian)
+        utcCal.timeZone = TimeZone(secondsFromGMT: 0)!
+        self.calendar = utcCal
         if let snapshot {
             dailyActivities = Dictionary(
                 snapshot.activities.map { ($0.date, $0) },
@@ -43,7 +47,7 @@ struct StreakEngine {
             )
             currentStreak = snapshot.currentStreak
             longestStreak = snapshot.longestStreak
-            lastCountedDay = snapshot.lastCountedDay.map { startOfDay($0) }
+            lastCountedDay = snapshot.lastCountedDay
         }
     }
 
@@ -57,21 +61,32 @@ struct StreakEngine {
     }
 
     mutating func markNoteCreated(on date: Date) {
-        let key = startOfDay(date)
+        let key = DailyActivity.normalizedDayKey(for: date)
         ensureActivityExists(for: key)
-        dailyActivities[key]?.markNote(at: date)
+        // Update the existing activity or create new one with the original date.
+        if var existing = dailyActivities[key] {
+            existing.markNote(at: date)
+            dailyActivities[key] = existing
+        } else {
+            dailyActivities[key] = DailyActivity(date: date, hasMeditation: false, hasNote: true, noteTime: date)
+        }
         updateStreak(today: key)
     }
 
     mutating func markMeditationCompleted(on date: Date) {
-        let key = startOfDay(date)
+        let key = DailyActivity.normalizedDayKey(for: date)
         ensureActivityExists(for: key)
-        dailyActivities[key]?.markMeditation(at: date)
+        if var existing = dailyActivities[key] {
+            existing.markMeditation(at: date)
+            dailyActivities[key] = existing
+        } else {
+            dailyActivities[key] = DailyActivity(date: date, hasMeditation: true, hasNote: false, meditationTime: date)
+        }
         updateStreak(today: key)
     }
 
     mutating func checkStreakBreak(now: Date = .now) {
-        let today = startOfDay(now)
+        let today = DailyActivity.normalizedDayKey(for: now)
         let yesterday = calendar.date(byAdding: .day, value: -1, to: today)
         let yesterdayComplete = yesterday.flatMap { dailyActivities[$0] }?.isComplete ?? false
         let todayComplete = dailyActivities[today]?.isComplete ?? false
@@ -86,17 +101,17 @@ struct StreakEngine {
         var activities: [Date: DailyActivity] = [:]
 
         for raw in history.noteDates {
-            let key = startOfDay(raw)
+            let key = DailyActivity.normalizedDayKey(for: raw)
             if activities[key] == nil {
-                activities[key] = DailyActivity(date: key, hasMeditation: false, hasNote: false)
+                activities[key] = DailyActivity(date: raw, hasMeditation: false, hasNote: false)
             }
             activities[key]?.markNote(at: raw)
         }
 
         for raw in history.meditationDates {
-            let key = startOfDay(raw)
+            let key = DailyActivity.normalizedDayKey(for: raw)
             if activities[key] == nil {
-                activities[key] = DailyActivity(date: key, hasMeditation: false, hasNote: false)
+                activities[key] = DailyActivity(date: raw, hasMeditation: false, hasNote: false)
             }
             activities[key]?.markMeditation(at: raw)
         }

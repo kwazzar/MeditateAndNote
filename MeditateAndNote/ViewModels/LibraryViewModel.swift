@@ -44,10 +44,6 @@ final class LibraryViewModel {
         await load()
     }
 
-    func progress(for book: Book) async -> Double {
-        await books.progress(for: book.id)
-    }
-
     private func loadCovers() async {
         var result: [BookID: Data] = [:]
         for book in library {
