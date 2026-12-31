@@ -7,9 +7,10 @@ on:
     branches: [main]
   workflow_dispatch:
 
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+# concurrency disabled for Android to allow builds to complete
+# concurrency:
+#   group: ci-${{ github.ref }}
+#   cancel-in-progress: true
 
 jobs:
   ios:
