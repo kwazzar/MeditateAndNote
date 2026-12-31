@@ -3,12 +3,13 @@ package com.mn.android.data
 import com.mn.android.domain.streak.DayFlags
 import com.mn.android.domain.streak.Header
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /**
  * Kotlin side of the streak header read.
  *
- * Kotlin computes the 7 day-start millis (calendar math for display is UI
- * work), Swift fills one flag per day from the stored `StreakSnapshot` and
+ * Kotlin computes the 7 UTC-midnight day-start millis for the local zone,
+ * Swift fills one flag per day from the stored `StreakSnapshot` and
  * returns the streak count. The snapshot JSON stays opaque to Kotlin — the
  * same rule as `StreakSnapshotStore`, and why the flags come back as 0/1
  * longarrays instead of a decoded shape.
@@ -27,12 +28,9 @@ object StreakHeaderSource {
 
     /**
      * Fills [medFlags] and [noteFlags] with 0/1 per day and returns the current
-     * streak. [dayStartMillis] must hold start-of-day millis in the local zone,
+     * streak. [dayStartMillis] must hold UTC-midnight of the local date,
      * oldest first. Buffers belong to Kotlin: Swift cannot replace an
      * out-param reference, so both flag arrays are allocated here.
-     *
-     * The JNI implementation now normalizes both stored and queried dates to
-     * UTC-midnight of the local date, so no timezone offset is required.
      */
     external fun read(
         dayStartMillis: LongArray,
@@ -40,12 +38,11 @@ object StreakHeaderSource {
         noteFlags: LongArray
     ): Long
 
-    /** 7 day-start millis for the local zone, oldest first, today last. */
+    /** 7 UTC-midnight day-start millis for the local zone, oldest first, today last. */
     fun last7DayStartMillis(): LongArray {
         val today = LocalDate.now()
-        val offsetMillis = currentUtcOffsetMillis()
         return LongArray(7) { offset ->
-            localDayStartMillis(today.minusDays(6L - offset), offsetMillis)
+            utcMidnightMillis(today.minusDays(6L - offset))
         }
     }
 
@@ -57,5 +54,10 @@ object StreakHeaderSource {
             currentStreak = streak.toInt(),
             dayFlags = med.zip(note) { m, n -> DayFlags(m == 1L, n == 1L) },
         )
+    }
+
+    private fun utcMidnightMillis(localDate: LocalDate): Long {
+        // UTC midnight of the local date
+        localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
 }

@@ -3,6 +3,7 @@ package com.mn.android.data
 import com.mn.android.domain.streak.Day
 import com.mn.android.domain.streak.Detail
 import java.time.LocalDate
+import java.time.ZoneOffset
 
 /**
  * Kotlin side of the streak detail read (stats header + month grid).
@@ -34,7 +35,6 @@ object StreakDetailSource {
     )
 
     fun readDetail(anchor: LocalDate = LocalDate.now()): Detail {
-        val offsetMillis = currentUtcOffsetMillis()
         val monthStart = anchor.withDayOfMonth(1)
         // iOS calendar grid: gregorian, en_US, Sunday first, so the leading
         // offset is dayOfWeek with Sunday as 0. java.time is ISO (Monday = 1),
@@ -48,7 +48,7 @@ object StreakDetailSource {
         val offset = monthStart.dayOfWeek.value % 7
         val dayStarts = LongArray(dates.size)
         repeat(dates.size) { i ->
-            dayStarts[i] = localDayStartMillis(dates[i], offsetMillis)
+            dayStarts[i] = utcMidnightMillis(dates[i])
         }
 
         val med = LongArray(dates.size)
@@ -70,5 +70,10 @@ object StreakDetailSource {
             totalCompleteDays = stats[2].toInt(),
             weeks = cells.chunked(7),
         )
+    }
+
+    private fun utcMidnightMillis(localDate: LocalDate): Long {
+        // UTC midnight of the local date
+        localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
     }
 }

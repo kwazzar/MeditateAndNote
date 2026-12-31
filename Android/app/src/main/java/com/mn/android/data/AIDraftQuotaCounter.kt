@@ -54,7 +54,5 @@ object AIDraftQuotaCounter {
         return JSONObject().put("allowed", allowed).toString()
     }
 
-    fun used(): Int = prefs()?.getInt(KEY_USED, 0) ?: 0
-
     private fun prefs() = context?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }
