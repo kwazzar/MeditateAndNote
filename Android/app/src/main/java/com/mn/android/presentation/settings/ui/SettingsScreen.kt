@@ -65,7 +65,9 @@ import androidx.core.content.ContextCompat
 
 import com.mn.android.R
 import com.mn.android.application.container.AppContainer
+import com.mn.android.domain.settings.AppLanguage
 import com.mn.android.domain.settings.ReminderSettings
+import com.mn.android.infrastructure.persistence.local.settings.AppLocaleStore
 import com.mn.android.presentation.settings.viewmodel.SettingsViewModel
 
 import com.mn.android.application.subscription.SubscriptionScope
@@ -246,6 +248,13 @@ fun SettingsScreen(
                     onVolumeChange = viewModel::setVolume,
                 )
                 AIDraftSettingsSection()
+
+                LanguageSection(
+                    context = LocalContext.current,
+                    onLanguageChange = { lang ->
+                        AppLocaleStore.set(LocalContext.current, lang)
+                    },
+                )
 
                 // "Library" opens the reading list: iOS keeps it out of the tab
                 // bar, so it lives here as a row that pushes the library screen.

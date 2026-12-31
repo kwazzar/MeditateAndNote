@@ -18,6 +18,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Air
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import com.mn.android.domain.settings.AppLanguage
+import com.mn.android.infrastructure.persistence.local.settings.AppLocaleStore
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
@@ -304,4 +310,50 @@ private fun themeIcon(theme: MainTheme): ImageVector = when (theme) {
     MainTheme.SOFT_DAWN -> Icons.Filled.WbTwilight
     MainTheme.DARK_ZEN -> Icons.Filled.DarkMode
     MainTheme.OBSIDIAN -> Icons.Filled.LocalFireDepartment
+}
+
+// MARK: - Language Section
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun LanguageSection(
+    context: android.content.Context = LocalContext.current,
+    onLanguageChange: (AppLanguage) -> Unit = {},
+) {
+    val selected = remember { mutableStateOf(AppLocaleStore.selected(context)) }
+    SectionCard {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SectionHeader(stringResource(R.string.language), Icons.Filled.Language)
+            Text(
+                stringResource(R.string.language_description),
+                color = MnTheme.textSecondary,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AppLanguage.values().forEach { lang ->
+                    val isSelected = selected.value == lang
+                    FilterChip(
+                        selected = isSelected,
+                        onClick = {
+                            selected.value = lang
+                            AppLocaleStore.set(context, lang)
+                            onLanguageChange(lang)
+                            // Recreate activity to apply new locale
+                            val activity = (context as? android.app.Activity) ?: return@FilterChip
+                            activity.recreate()
+                        },
+                        label = { Text(lang.displayName) },
+                        colors = FilterChipDefaults.colors(
+                            selectedContainerColor = MnTheme.streakActiveMeditation.copy(alpha = 0.12f),
+                            unselectedContainerColor = MnTheme.toolbarBackground,
+                            selectedLabelColor = MnTheme.streakActiveMeditation,
+                            unselectedLabelColor = MnTheme.textPrimary,
+                        ),
+                        modifier = Modifier.weight(1f, fill = true),
+                    )
+                }
+            }
+        }
+    }
 }
