@@ -72,7 +72,8 @@ object StreakDetailSource {
         )
     }
 
-    private fun utcMidnightMillis(localDate: LocalDate): Long =
+    private fun utcMidnightMillis(localDate: LocalDate): Long {
         // UTC midnight of the local date
-        localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        return localDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }
 }
