@@ -1,6 +1,7 @@
 package com.mn.android
 
 import android.app.Application
+import android.content.Context
 import com.mn.android.application.analytics.StreakEvents
 import com.mn.android.data.SharedPrefsSubscriptionCache
 import com.mn.android.data.StreakHeaderSource
@@ -11,7 +12,9 @@ import com.mn.android.domain.subscription.Entitlement
 import com.mn.android.infrastructure.analytics.AnalyticsEventMapper
 import com.mn.android.infrastructure.analytics.AnalyticsUserProperties
 import com.mn.android.infrastructure.analytics.AppAnalytics
+import com.mn.android.infrastructure.persistence.local.settings.AppLocaleStore
 import com.mn.android.infrastructure.persistence.local.settings.OnboardingStore
+import com.mn.android.infrastructure.persistence.local.settings.AppLocale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +23,10 @@ import kotlinx.coroutines.launch
 class MnApplication : Application() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(AppLocale.wrap(base))
+    }
 
     override fun onCreate() {
         super.onCreate()
