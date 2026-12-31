@@ -20,6 +20,8 @@ struct NoteMenu: View {
     @Environment(ThemeManager.self) private var themeManager
 
     @State private var isScrolling = false
+    @State private var isScrollingDown = false
+    @FocusState private var isSearchFocused: Bool
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var isLandscape: Bool {
@@ -33,38 +35,47 @@ struct NoteMenu: View {
     }
     
     var body: some View {
-        VStack {
-            HStack {
-                searchBar
-                    .padding(.horizontal)
-            }
-            .padding(.top, isLandscape ? 0 : 0)
-            .safeAreaPadding(.top, isLandscape ? 24 : 0)
-            
-            GeometryReader { geo in
-                ScrollDetector(isScrolling: $isScrolling) {
-                    LazyVStack {
-                        if let insightsViewModel {
-                            NoteInsightsSection(viewModel: insightsViewModel)
-                        }
-                        ForEach(displayedNotes) { note in
-                            NoteCard(
-                                note: note,
-                                toNoteAction: { note in
-                                    router.navigate(to: .push(.noteDetails(noteId: note.id)))
-                                }
-                            )
-                        }
+        GeometryReader { geo in
+            ScrollDetector(isScrolling: $isScrolling, isScrollingDown: $isScrollingDown) {
+                LazyVStack {
+                    if let insightsViewModel {
+                        NoteInsightsSection(viewModel: insightsViewModel)
                     }
-                    .padding()
+                    ForEach(displayedNotes) { note in
+                        NoteCard(
+                            note: note,
+                            toNoteAction: { note in
+                                router.navigate(to: .push(.noteDetails(noteId: note.id)))
+                            }
+                        )
+                    }
                 }
-                .frame(height: max(0, geo.size.height - 52))
-                .clipped()
+                .padding(.top, 52)
+                .padding()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(height: geo.size.height)
+            .clipped()
         }
         .frame(maxWidth: HomeLayout.contentWidth)
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .top) {
+            ZStack {
+                searchBar
+                    .opacity(isSearchCollapsed ? 0 : 1)
+                    .allowsHitTesting(!isSearchCollapsed)
+                    .accessibilityHidden(isSearchCollapsed)
+                if isSearchCollapsed {
+                    HStack {
+                        Spacer()
+                        searchButton
+                    }
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: isSearchCollapsed)
+            .padding(.horizontal)
+            .frame(maxWidth: HomeLayout.contentWidth)
+            .safeAreaPadding(.top, isLandscape ? 24 : 0)
+        }
         .overlay(alignment: .bottomTrailing) {
             addNoteButton
                 .opacity(isScrolling ? 0 : 1)
@@ -85,6 +96,33 @@ struct NoteMenu: View {
 private extension NoteMenu {
     var displayedNotes: [Note] {
         viewModel.searchState.displayedItems
+    }
+
+    var isSearchCollapsed: Bool {
+        isScrollingDown && !isSearchFocused && viewModel.searchState.searchText == .all
+    }
+
+    var searchButton: some View {
+        Button(action: {
+            isScrollingDown = false
+            isSearchFocused = true
+        }) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(themeManager.current.textPrimary)
+                .frame(width: 40, height: 40)
+                .background(
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .shadow(color: .gray.opacity(0.3), radius: 5)
+                )
+                .overlay(
+                    Circle()
+                        .strokeBorder(themeManager.current.dividerColor, lineWidth: 1)
+                )
+        }
+        .accessibilityLabel("Search notes")
+        .accessibilityIdentifier("collapsedSearchButton")
     }
     
     var addNoteButton: some View {
@@ -123,6 +161,7 @@ private extension NoteMenu {
                     viewModel.updateSearch(newText)
                 }
             ),
+            focus: $isSearchFocused,
             onClose: {
                 viewModel.updateSearch("")
             }

@@ -8,18 +8,18 @@
 import SwiftUI
 
 struct SearchBar: View {
-    @FocusState private var isTextFieldFocused: Bool
     @State private var isSearching: Bool = false
     @Environment(ThemeManager.self) private var themeManager
     var titleSearch: String
     var searchText: Binding<String>
+    var focus: FocusState<Bool>.Binding
     var onClose: () -> Void
     
     var body: some View {
         VStack {
             HStack {
                 TextField(titleSearch, text: searchText)
-                    .focused($isTextFieldFocused)
+                    .focused(focus)
                     .padding(10)
                     .background(.ultraThinMaterial)
                     .cornerRadius(8)
@@ -32,9 +32,9 @@ struct SearchBar: View {
                         isSearching = true
                     }
                 
-                if isTextFieldFocused {
+                if focus.wrappedValue {
                     Button(action: {
-                        isTextFieldFocused = false
+                        focus.wrappedValue = false
                         isSearching = false
                         onClose()
                     }) {
@@ -47,16 +47,17 @@ struct SearchBar: View {
                 }
             }
         }
-        .animation(.easeInOut, value: isTextFieldFocused)
+        .animation(.easeInOut, value: focus.wrappedValue)
     }
 }
 
 struct SearchBar_Previews: PreviewProvider {
     struct PreviewWrapper: View {
+        @FocusState private var isFocused: Bool
         @State private var searchText = ""
         
         var body: some View {
-            SearchBar(titleSearch: "Search items...", searchText: $searchText) {
+            SearchBar(titleSearch: "Search items...", searchText: $searchText, focus: $isFocused) {
                 // Action when close button is pressed
                 print("Search closed")
             }

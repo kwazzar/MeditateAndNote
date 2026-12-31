@@ -42,6 +42,7 @@
 
     <!-- NoteMenu -->
     <string name="search_notes_hint">Search notes...</string>
+    <string name="search_notes">Search notes</string>
     <string name="clear_search">Clear search</string>
     <string name="add_note">Add Note</string>
     <string name="read">Read</string>

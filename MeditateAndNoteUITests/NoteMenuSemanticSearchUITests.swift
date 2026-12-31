@@ -230,6 +230,55 @@ final class NoteMenuSemanticSearchUITests: XCTestCase {
                       "New title must match after rename")
     }
 
+    /// Collapsible search: scrolling down with an inactive search collapses
+    /// the field into the small search button; tapping it restores + focuses
+    /// the field; scrolling back to the top restores it too.
+    func testSearchBarCollapsesOnScrollDownAndRestores() {
+        openNotesTab()
+        let stamp = String(UUID().uuidString.prefix(6))
+        for i in 1...8 {
+            createNote(title: "ScrollQA \(stamp) \(i)", body: "scroll body \(i)")
+        }
+
+        let field = app.textFields["Search notes..."]
+        let collapsedButton = app.buttons["collapsedSearchButton"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Search field visible at top")
+        XCTAssertFalse(collapsedButton.exists, "No collapsed button at top")
+
+        // Scroll down with search inactive -> field collapses to the button.
+        for _ in 0..<4 { app.swipeUp() }
+        // Diagnostic: the list itself must have scrolled (newest row is on
+        // top — date-descending sort — and must be gone), separating
+        // "swipe didn't scroll" from "collapse logic didn't fire".
+        XCTAssertFalse(app.staticTexts["ScrollQA \(stamp) 8"].isHittable,
+                       "List must actually scroll down before collapse is judged")
+        XCTAssertTrue(collapsedButton.waitForExistence(timeout: 8),
+                      "Collapsed search button should appear after scrolling down")
+        XCTAssertFalse(field.isHittable, "Full field must not be hittable while collapsed")
+
+        // Tap the button -> field returns focused (keyboard up).
+        collapsedButton.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Field must return after tapping the button")
+        XCTAssertTrue(field.isHittable, "Restored field must be hittable")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5),
+                      "Restored field must be focused (keyboard shown)")
+
+        // Clearing search (focus off, empty query) does not re-collapse on
+        // its own — the tap deliberately expanded the field. The next
+        // downward scroll collapses it again; scrolling to the top restores.
+        clearSearch()
+        XCTAssertTrue(field.waitForExistence(timeout: 5),
+                      "Field stays expanded right after clearing, without scrolling")
+        for _ in 0..<2 { app.swipeUp() }
+        XCTAssertTrue(collapsedButton.waitForExistence(timeout: 8),
+                      "Next scroll down collapses again")
+        for _ in 0..<4 { app.swipeDown() }
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "Field must return at the top of the list")
+        XCTAssertTrue(field.isHittable, "Field at top must be hittable")
+        XCTAssertTrue(collapsedButton.waitForNonExistence(timeout: 5),
+                      "Collapsed button must disappear at the top")
+    }
+
     /// Replaces an existing value by keeping the shared prefix and deleting only
     /// the tail, so the field is never empty mid-edit. (An empty title is
     /// normalized to "Untitled" by the editor's autosave, corrupting the rename.)

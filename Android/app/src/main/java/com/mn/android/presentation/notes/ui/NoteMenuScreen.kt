@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +36,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.alpha
@@ -97,8 +103,34 @@ fun NoteMenuScreen(
     var insightsExpanded by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     var isScrolling by remember { mutableStateOf(false) }
+    var isScrollingDown by remember { mutableStateOf(false) }
+    var isSearchFocused by remember { mutableStateOf(false) }
+    var focusSearchRequested by remember { mutableStateOf(false) }
+    val searchFocusRequester = remember { FocusRequester() }
     LaunchedEffect(listState.isScrollInProgress) {
         isScrolling = listState.isScrollInProgress
+    }
+    LaunchedEffect(listState) {
+        var lastIndex = 0
+        var lastOffset = 0
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (index, offset) ->
+                val atTop = index == 0 && offset == 0
+                val movingDown = index > lastIndex || (index == lastIndex && offset > lastOffset)
+                val movingUp = index < lastIndex || (index == lastIndex && offset < lastOffset)
+                if (atTop) isScrollingDown = false
+                else if (movingDown) isScrollingDown = true
+                else if (movingUp) isScrollingDown = false
+                lastIndex = index
+                lastOffset = offset
+            }
+    }
+    val isSearchCollapsed = isScrollingDown && !isSearchFocused && menuState.query.isEmpty()
+    LaunchedEffect(focusSearchRequested, isSearchCollapsed) {
+        if (focusSearchRequested && !isSearchCollapsed) {
+            focusSearchRequested = false
+            searchFocusRequester.requestFocus()
+        }
     }
 
     // The insights read once here; the note list lives in the ViewModel, which
@@ -110,44 +142,61 @@ fun NoteMenuScreen(
 
     Box(Modifier.fillMaxSize()) {
         MnBackground()
-        Column(Modifier.fillMaxSize()) {
-            NotesSearchBar(
-                query = menuState.query,
-                onQueryChange = { menuViewModel.updateQuery(it) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-            )
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(top = 80.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (insightsState.insights.isNotEmpty() ||
+                insightsState.isLoading ||
+                insightsState.isRefreshing ||
+                insightsState.error != null
             ) {
-                if (insightsState.insights.isNotEmpty() ||
-                    insightsState.isLoading ||
-                    insightsState.isRefreshing ||
-                    insightsState.error != null
-                ) {
-                    item(key = "note_insights") {
-                        NoteInsightsSection(
-                            insights = insightsState.insights,
-                            themes = insightsViewModel.topThemes,
-                            isLoading = insightsState.isLoading || insightsState.isRefreshing,
-                            error = insightsState.error,
-                            isExpanded = insightsExpanded,
-                            onToggle = { insightsExpanded = !insightsExpanded },
-                            onRefresh = { insightsViewModel.refresh() },
-                        )
-                    }
-                }
-                items(menuState.notes, key = { it.id.value }) { note ->
-                    NoteCard(
-                        note = note,
-                        onClick = { onOpenNote(note.id.value) },
+                item(key = "note_insights") {
+                    NoteInsightsSection(
+                        insights = insightsState.insights,
+                        themes = insightsViewModel.topThemes,
+                        isLoading = insightsState.isLoading || insightsState.isRefreshing,
+                        error = insightsState.error,
+                        isExpanded = insightsExpanded,
+                        onToggle = { insightsExpanded = !insightsExpanded },
+                        onRefresh = { insightsViewModel.refresh() },
                     )
                 }
+            }
+            items(menuState.notes, key = { it.id.value }) { note ->
+                NoteCard(
+                    note = note,
+                    onClick = { onOpenNote(note.id.value) },
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+                .height(56.dp),
+        ) {
+            if (isSearchCollapsed) {
+                SearchButton(
+                    onClick = {
+                        isScrollingDown = false
+                        focusSearchRequested = true
+                    },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
+            } else {
+                NotesSearchBar(
+                    query = menuState.query,
+                    onQueryChange = { menuViewModel.updateQuery(it) },
+                    onFocusChange = { isSearchFocused = it },
+                    focusRequester = searchFocusRequester,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         AddNoteButton(
@@ -173,6 +222,8 @@ fun NoteMenuScreen(
 private fun NotesSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit = {},
+    focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
     OutlinedTextField(
@@ -203,8 +254,30 @@ private fun NotesSearchBar(
             focusedContainerColor = MnTheme.cardBackground,
             unfocusedContainerColor = MnTheme.cardBackground,
         ),
-        modifier = modifier,
+        modifier = modifier
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged { onFocusChange(it.isFocused) },
     )
+}
+
+@Composable
+private fun SearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .size(40.dp)
+            .shadow(5.dp, CircleShape)
+            .background(MnTheme.cardBackground, CircleShape)
+            .border(1.dp, MnTheme.divider, CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.Search,
+            contentDescription = stringResource(R.string.search_notes),
+            tint = MnTheme.textPrimary,
+            modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 // MARK: - Note card (NoteCard)
