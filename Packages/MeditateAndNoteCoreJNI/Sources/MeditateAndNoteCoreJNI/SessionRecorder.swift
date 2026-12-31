@@ -19,7 +19,7 @@ private func persistSession(
     meditationId: String,
     seconds: Double,
     tzOffsetMinutes: Int32
-) async -> MeditationSession? {
+) -> MeditationSession? {
     let store = KotlinMeditationSessionStore()
     let session = MeditationSession(
         meditationId: MeditationID(rawValue: meditationId),
@@ -36,30 +36,28 @@ private func persistSession(
         return nil
     }
     // The session is persisted; now update streak for the session's day.
-    // Retry up to 3 times with short delays — a transient failure (disk full,
-    // SharedPreferences contention) should not permanently lose the streak day.
-    var marked: StreakSnapshot?
-    for attempt in 1...3 {
-        do {
-            let streak = KotlinStreakActivityStore()
-            marked = streakMarkMeditation(
-                streak.load()
-                    ?? StreakSnapshot(activities: [], currentStreak: 0, longestStreak: 0, lastCountedDay: nil),
-                completedAt: session.completedAt,
-                calendar: calendar
-            )
-            try streak.saveSync(marked!)
-            break
-        } catch {
-            logger.warning("SessionRecorder: streak update failed (attempt \(attempt)/3): \(error)")
-            if attempt < 3 {
-                try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
+    // Fire and forget the async retry — the JNI call must return synchronously.
+    Task.detached { [session, calendar] in
+        var marked: StreakSnapshot?
+        for attempt in 1...3 {
+            do {
+                let streak = KotlinStreakActivityStore()
+                marked = streakMarkMeditation(
+                    streak.load()
+                        ?? StreakSnapshot(activities: [], currentStreak: 0, longestStreak: 0, lastCountedDay: nil),
+                    completedAt: session.completedAt,
+                    calendar: calendar
+                )
+                try streak.saveSync(marked!)
+                break
+            } catch {
+                logger.warning("SessionRecorder: streak update failed (attempt \(attempt)/3): \(error)")
+                if attempt < 3 {
+                    try? await Task.sleep(nanoseconds: 100_000_000) // 100ms
+                }
             }
         }
     }
-    // If all retries failed, the streak day will be missing until a future
-    // session on the same day triggers another update. This is a known
-    // limitation — a robust fix would persist a pending-streak marker.
     return session
 }
 
@@ -72,16 +70,7 @@ public func Java_com_mn_android_data_SessionRecorder_record(
     tzOffsetMinutes: jint
 ) -> jlong {
     let id = String(fromJNI: meditationId, in: environment)
-    // Bridge async persistSession to synchronous JNI return
-    let semaphore = DispatchSemaphore(value: 0)
-    var result: jlong = 0
-    Task {
-        let session = await persistSession(meditationId: id, seconds: seconds, tzOffsetMinutes: tzOffsetMinutes)
-        result = session != nil ? 1 : 0
-        semaphore.signal()
-    }
-    semaphore.wait()
-    return result
+    return persistSession(meditationId: id, seconds: seconds, tzOffsetMinutes: tzOffsetMinutes) != nil ? 1 : 0
 }
 
 /// Same write as `record`, but answers with the recorded session as JSON:
