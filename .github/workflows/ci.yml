@@ -103,8 +103,9 @@ jobs:
         env:
           SWIFT_TOOLCHAIN: /Library/Developer/Toolchains/swift-6.4.0-RELEASE.xctoolchain
           SWIFT_JAVA_PATH: /Users/runner/Developer/swift-java
-          ANDROID_NDK: ${{ env.ANDROID_SDK_ROOT }}/ndk/30.0.16248370
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/30.0.16248370
+          # On GitHub macOS runners, Android SDK is at $HOME/Library/Android/sdk
+          ANDROID_NDK: /Users/runner/Library/Android/sdk/ndk/30.0.16248370
+          ANDROID_NDK_HOME: /Users/runner/Library/Android/sdk/ndk/30.0.16248370
         run: |
           cd Android
           ./gradlew :app:assembleDebug :app:testDebugUnitTest
