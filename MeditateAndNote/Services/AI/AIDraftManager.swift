@@ -20,7 +20,7 @@ protocol AIDraftProvidable: Sendable {
 protocol AIDraftManageable: Sendable {
     /// Start a generation for a note. Returns the newly created session.
     @discardableResult
-    func startDraft(noteID: NoteID, instructions: String, context: NoteContent) async throws -> AIDraftSession
+    func startDraft(noteID: NoteID, instructions: String, context: NoteContent, languageCode: String) async throws -> AIDraftSession
     /// Re-run generation for a previously completed session.
     @discardableResult
     func regenerate(sessionID: UUID) async throws -> AIDraftSession
@@ -82,7 +82,8 @@ final actor AIDraftManager: AIDraftProvidable, AIDraftManageable {
     func startDraft(
         noteID: NoteID,
         instructions: String,
-        context: NoteContent
+        context: NoteContent,
+        languageCode: String = "en"
     ) async throws -> AIDraftSession {
         // Synchronous claim — no await between check and insert, so a second
         // concurrent draft for the same note can't slip through the gap.
@@ -106,7 +107,8 @@ final actor AIDraftManager: AIDraftProvidable, AIDraftManageable {
                 instructions: instructions,
                 noteID: noteID,
                 context: context,
-                maxSuggestions: AIPrompt.defaultMaxSuggestions
+                maxSuggestions: AIPrompt.defaultMaxSuggestions,
+                languageCode: languageCode
             )
         )
         try await runGeneration(&session, countAgainstQuota: !entitled)
@@ -184,7 +186,7 @@ final actor AIDraftManager: AIDraftProvidable, AIDraftManageable {
     /// generation can skip burning quota). Premium passes unconditionally.
     private func checkQuota() async throws -> Bool {
         let entitled = await isEntitled()
-        guard AIDraftQuota.allowsDraft(isPremium: entitled, used: quota.used()) else {
+        guard entitled || quota.used() < AIDraftQuota.freeLimit else {
             logger.info("Free draft quota exhausted (limit \(AIDraftQuota.freeLimit))")
             throw AIDraftError.freeQuotaExhausted
         }
@@ -194,9 +196,6 @@ final actor AIDraftManager: AIDraftProvidable, AIDraftManageable {
     /// Shared generation pipeline for start/regenerate: mark, call provider,
     /// persist, publish. Free users burn one quota unit per *successful*
     /// generation — failed attempts don't count against the allowance.
-    /// ponytail: quota check and `record()` span an await, so two concurrent
-    /// free drafts on different notes can overshoot `freeLimit` by one —
-    /// acceptable for a client-side allowance; serialize if it ever matters.
     private func runGeneration(_ session: inout AIDraftSession, countAgainstQuota: Bool) async throws {
         session.beginGeneration()
         try await store.save(session)
@@ -206,7 +205,16 @@ final actor AIDraftManager: AIDraftProvidable, AIDraftManageable {
             let suggestions = try await service.suggest(session.prompt)
             session.fulfil(with: suggestions)
             try await store.save(session)
-            if countAgainstQuota { quota.record() }
+            if countAgainstQuota {
+                // Atomic consume on success; if race lost, treat as exhausted.
+                guard quota.tryConsume() else {
+                    logger.info("Free draft quota exhausted in race (limit \(AIDraftQuota.freeLimit))")
+                    session.fail(AIDraftError.freeQuotaExhausted)
+                    try await store.save(session)
+                    publishFailed(error: AIDraftError.freeQuotaExhausted)
+                    throw AIDraftError.freeQuotaExhausted
+                }
+            }
             publishGenerated(session)
             publishCompleted(suggestionCount: suggestions.count, start: start)
         } catch {
@@ -256,8 +264,8 @@ final actor AIDraftManager: AIDraftProvidable, AIDraftManageable {
 
 struct AIDraftManagerStub: AIDraftProvidable, AIDraftManageable, Sendable {
     func session(for noteID: NoteID) async throws -> AIDraftSession? { nil }
-    func startDraft(noteID: NoteID, instructions: String, context: NoteContent) async throws -> AIDraftSession {
-        AIDraftSession(noteID: noteID, prompt: AIPrompt(instructions: instructions, noteID: noteID, context: context))
+    func startDraft(noteID: NoteID, instructions: String, context: NoteContent, languageCode: String = "en") async throws -> AIDraftSession {
+        AIDraftSession(noteID: noteID, prompt: AIPrompt(instructions: instructions, noteID: noteID, context: context, languageCode: languageCode))
     }
     func regenerate(sessionID: UUID) async throws -> AIDraftSession {
         throw AIDraftError.noContext

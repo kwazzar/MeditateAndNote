@@ -21,6 +21,9 @@ public enum AIDraftQuota {
 public protocol AIDraftQuotaStore: Sendable {
     func used() -> Int
     func record()
+    /// Atomically checks quota and increments if allowed. Returns true if the
+    /// draft is allowed (quota not exceeded), false if limit reached.
+    func tryConsume() -> Bool
 }
 
 // MARK: - In-Memory Implementation (tests + previews)
@@ -41,5 +44,12 @@ public final class InMemoryAIDraftQuotaStore: AIDraftQuotaStore, @unchecked Send
     public func record() {
         lock.lock(); defer { lock.unlock() }
         count += 1
+    }
+
+    public func tryConsume() -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard count < AIDraftQuota.freeLimit else { return false }
+        count += 1
+        return true
     }
 }

@@ -29,4 +29,14 @@ final class UserDefaultsAIDraftQuotaStore: AIDraftQuotaStore, @unchecked Sendabl
     func record() {
         defaults.set(used() + 1, forKey: Self.storageKey)
     }
+
+    func tryConsume() -> Bool {
+        // Atomic check-and-increment using UserDefaults. Not perfectly atomic
+        // across processes, but within one app process the race window is
+        // negligible; serialize if it ever matters at scale.
+        let current = defaults.integer(forKey: Self.storageKey)
+        guard current < AIDraftQuota.freeLimit else { return false }
+        defaults.set(current + 1, forKey: Self.storageKey)
+        return true
+    }
 }
