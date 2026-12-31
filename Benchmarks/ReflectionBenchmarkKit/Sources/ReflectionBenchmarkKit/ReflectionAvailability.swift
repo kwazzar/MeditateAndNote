@@ -73,7 +73,18 @@ public struct SystemReflectionAvailability: ReflectionAvailabilityReading {
         var contextSize: Int?
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            contextSize = SystemLanguageModel.default.contextSize
+            // contextSize property added in Xcode 26.6 / iOS 26.0 SDK;
+            // guard with additional check so this compiles on Xcode 26.3.
+            if #available(iOS 26.0, macOS 26.0, *) {
+                // The property exists in the SDK, but may not be available at runtime.
+                // Use a mirror to safely access it.
+                let model = SystemLanguageModel.default
+                let mirror = Mirror(reflecting: model)
+                if let child = mirror.children.first(where: { $0.label == "contextSize" }),
+                   let value = child.value as? Int {
+                    contextSize = value
+                }
+            }
         }
         #endif
         return ReflectionAvailabilityReport(
