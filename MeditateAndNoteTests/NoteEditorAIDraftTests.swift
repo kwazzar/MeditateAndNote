@@ -22,10 +22,10 @@ final class NoteEditorAIDraftTests: XCTestCase {
 
         func session(for noteID: NoteID) async throws -> AIDraftSession? { session }
 
-        func startDraft(noteID: NoteID, instructions: String, context: NoteContent) async throws -> AIDraftSession {
+        func startDraft(noteID: NoteID, instructions: String, context: NoteContent, languageCode: String = "en") async throws -> AIDraftSession {
             requestedContexts.append(context)
             requestedInstructions.append(instructions)
-            let prompt = AIPrompt(instructions: instructions, noteID: noteID, context: context)
+            let prompt = AIPrompt(instructions: instructions, noteID: noteID, context: context, languageCode: languageCode)
             var session = AIDraftSession(noteID: noteID, prompt: prompt)
             session.beginGeneration()
             session.fulfil(with: [AISuggestion(text: "s")])

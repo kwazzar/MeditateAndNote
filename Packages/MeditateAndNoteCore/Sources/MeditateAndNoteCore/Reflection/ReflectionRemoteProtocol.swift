@@ -22,6 +22,7 @@ public enum ReflectionRemoteProtocol {
         let meditation: ReflectionMeditationSnapshot
         let messages: [ReflectionMessage]
         let toolTraces: [ReflectionToolTrace]
+        let language: String
     }
 
     private static let appEventNames: Set<String> = [
@@ -44,7 +45,8 @@ public enum ReflectionRemoteProtocol {
             mode: request.mode,
             meditation: request.snapshot,
             messages: messages,
-            toolTraces: Array(request.toolTraces.suffix(3))
+            toolTraces: Array(request.toolTraces.suffix(3)),
+            language: request.languageCode
         )
         return try JSONEncoder().encode(body)
     }

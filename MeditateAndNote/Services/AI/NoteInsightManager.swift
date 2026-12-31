@@ -24,7 +24,7 @@ protocol NoteInsightProvidable: Sendable {
 
 protocol NoteInsightManageable: Sendable {
     /// Analyze and persist insights for the given notes.
-    func refresh(notes: [Note]) async
+    func refresh(notes: [Note], languageCode: String) async
     /// Drop the insight for a deleted note.
     func deleteInsights(for noteID: NoteID) async
     /// Collapse rapid note edits into one future analysis pass.
@@ -83,7 +83,7 @@ final actor NoteInsightManager: NoteInsightProvidable, NoteInsightManageable {
 
     // MARK: - NoteInsightManageable
 
-    func refresh(notes: [Note]) async {
+    func refresh(notes: [Note], languageCode: String = "en") async {
         guard analyzer.isAvailable else {
             logger.info("Note analyzer unavailable — skipping pass")
             return
@@ -93,7 +93,7 @@ final actor NoteInsightManager: NoteInsightProvidable, NoteInsightManageable {
             return
         }
         do {
-            let fresh = try await analyzer.analyze(notes: notes)
+            let fresh = try await analyzer.analyze(notes: notes, languageCode: languageCode)
             var savedIDs: [NoteID] = []
             for insight in fresh where !insight.isEmpty {
                 try await store.save(insight)
@@ -140,7 +140,11 @@ final actor NoteInsightManager: NoteInsightProvidable, NoteInsightManageable {
             return
         }
         let notes = await notesProvider()
-        await refresh(notes: notes)
+        // shortcut: LanguageManager is @MainActor; fetch the current language
+        // from the main actor to avoid crossing isolation. In practice the
+        // app language rarely changes during a single analysis pass.
+        let lang = await MainActor.run { LanguageManager.shared.resolvedCode }
+        await refresh(notes: notes, languageCode: lang)
     }
 
     // MARK: - Domain Events

@@ -78,6 +78,7 @@ final class NoteAIDraftViewModel {
     private let drafts: any AIDraftProvidable & AIDraftManageable
     private let eventBus: DomainEventPublisher
     private let logger = Logger(subsystem: Config.bundleID, category: "AIDraftVM")
+    @ObservationIgnored private let languageManager = LanguageManager.shared
 
     init(
         noteID: NoteID,
@@ -114,7 +115,8 @@ final class NoteAIDraftViewModel {
     /// one.
     func start(instructions: String? = nil) async {
         let grounded = hasContext
-        let request = instructions ?? AIDraftRemoteProtocol.defaultRequest(isGrounded: grounded)
+        let lang = languageManager.resolvedCode
+        let request = instructions ?? AIDraftRemoteProtocol.defaultRequest(isGrounded: grounded, languageCode: lang)
         do {
             if let existing = try await drafts.session(for: noteID), !existing.isInFlight {
                 logger.info("Discarding previous session \(existing.id.uuidString) state=\(String(describing: existing.state)) grounded=\(existing.isGrounded) hasContext=\(grounded)")
@@ -122,11 +124,12 @@ final class NoteAIDraftViewModel {
             }
 
             uiState = .loading
-            logger.info("Start draft grounded=\(grounded) request=\(request)")
+            logger.info("Start draft grounded=\(grounded) lang=\(lang) request=\(request)")
             let session = try await drafts.startDraft(
                 noteID: noteID,
                 instructions: request,
-                context: currentContent
+                context: currentContent,
+                languageCode: lang
             )
             logger.info("Session \(session.id.uuidString) state=\(String(describing: session.state)) suggestions=\(session.suggestions.count) canAccept=\(session.isGrounded)")
             present(session)

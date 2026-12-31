@@ -241,6 +241,11 @@
 		RC0000102026101300000001 /* RevenueCat in Frameworks */ = {isa = PBXBuildFile; productRef = RC0000102026101300000002 /* RevenueCat */; };
 		ZF0000102026102100000001 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = ZF0000102026102100000002 /* ZIPFoundation */; };
 		ZF0000102026102100000004 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = ZF0000102026102100000002 /* ZIPFoundation */; };
+		5D83C3AFD36544FDB35E826F /* LanguageManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96A438FBE4F24EA5B5E9B0E2 /* LanguageManagerTests.swift */; };
+		E1E87D47A0B541C893A18F5D /* AppLanguage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D3CFD42BC4D41CA817F641C /* AppLanguage.swift */; };
+		2D10F47F46A64A769D0882E4 /* LanguageManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5C5F00D1CF41F2A5D85852 /* LanguageManager.swift */; };
+		FBA209BA2E014CA6AC7414EA /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 48E847D8D39046EDB503C0C2 /* Localizable.xcstrings */; };
+		EDD912601B7E4459BC4D8C08 /* Plural.swift in Sources */ = {isa = PBXBuildFile; fileRef = 701202E9F0A2490D8D4629B4 /* Plural.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -494,6 +499,11 @@
 		OB0000040000000000000004 /* OnboardingPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingPage.swift; sourceTree = "<group>"; };
 		OB0000050000000000000005 /* OnboardingCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingCoordinator.swift; sourceTree = "<group>"; };
 		OB0000070000000000000007 /* OnboardingViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingViewModelTests.swift; sourceTree = "<group>"; };
+		96A438FBE4F24EA5B5E9B0E2 /* LanguageManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageManagerTests.swift; sourceTree = "<group>"; };
+		5D3CFD42BC4D41CA817F641C /* AppLanguage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguage.swift; sourceTree = "<group>"; };
+		BF5C5F00D1CF41F2A5D85852 /* LanguageManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LanguageManager.swift; sourceTree = "<group>"; };
+		48E847D8D39046EDB503C0C2 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		701202E9F0A2490D8D4629B4 /* Plural.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Plural.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -756,6 +766,7 @@
 		AA000014202608200000000A /* MeditateAndNoteTests */ = {
 			isa = PBXGroup;
 			children = (
+				96A438FBE4F24EA5B5E9B0E2 /* LanguageManagerTests.swift */,
 				AA0000102026082000000008 /* StreakTrackerTests.swift */,
 				RF0000A12026120900000002 /* ReflectionConversationTests.swift */,
 				RF0000A12026121000000002 /* CoreDataReflectionConversationStoreTests.swift */,
@@ -997,6 +1008,7 @@
 				E34EE7662E3AFD0F0044CDC6 /* AppContainer */,
 				E3BAF8A72E2940120036E250 /* Navigation */,
 				E36187872D68F901000E326D /* Extensions */,
+				34FFF5AA620B480A9A8A8B73 /* Localization */,
 				E361878D2D68FF37000E326D /* ViewModels */,
 				E36187832D68D05C000E326D /* Views */,
 				787880CE303E847E004474C4 /* Resources */,
@@ -1119,6 +1131,17 @@
 			path = Onboarding;
 			sourceTree = "<group>";
 		};
+		34FFF5AA620B480A9A8A8B73 /* Localization */ = {
+			isa = PBXGroup;
+			children = (
+				701202E9F0A2490D8D4629B4 /* Plural.swift */,
+				48E847D8D39046EDB503C0C2 /* Localizable.xcstrings */,
+				BF5C5F00D1CF41F2A5D85852 /* LanguageManager.swift */,
+				5D3CFD42BC4D41CA817F641C /* AppLanguage.swift */,
+			);
+			path = Localization;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -1216,6 +1239,8 @@
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				uk,
+				ru,
 				Base,
 			);
 			mainGroup = E36187622D68B221000E326D;
@@ -1249,6 +1274,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				FBA209BA2E014CA6AC7414EA /* Localizable.xcstrings in Resources */,
 				78DF5423303F1CB200B1F2C3 /* meditation_resumed.wav in Resources */,
 				78DF54273040D09E00B1F2C3 /* breath_exhale.wav in Resources */,
 				AA0000312026082700B10003 /* breath_hold_after_exhale.wav in Resources */,
@@ -1300,6 +1326,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5D83C3AFD36544FDB35E826F /* LanguageManagerTests.swift in Sources */,
 				RF0000A12026121500000003 /* ReflectionGeneratorFactoryTests.swift in Sources */,
 				AA0000202026082100000001 /* StreakTrackerTests.swift in Sources */,
 				DD0000012026082800000005 /* CoreDataManagerTests.swift in Sources */,
@@ -1373,6 +1400,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EDD912601B7E4459BC4D8C08 /* Plural.swift in Sources */,
+				2D10F47F46A64A769D0882E4 /* LanguageManager.swift in Sources */,
+				E1E87D47A0B541C893A18F5D /* AppLanguage.swift in Sources */,
 				RF0000A12026121500000001 /* ReflectionGeneratorFactory.swift in Sources */,
 				78DA4DAE3047B4A900A36E6A /* CustomTabBar.swift in Sources */,
 				787880CD303E260F004474C4 /* BreathingPathView.swift in Sources */,

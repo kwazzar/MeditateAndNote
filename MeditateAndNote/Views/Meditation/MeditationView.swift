@@ -124,7 +124,7 @@ private extension MeditationView {
     var meditationPlan: some View {
         VStack(spacing: 8) {
             if let currentPhase = viewModel.currentPhase {
-                Text(currentPhase.type.displayName)
+                Text(LocalizedStringKey(currentPhase.type.displayName))
                     .font(.title2)
                     .fontWeight(.medium)
                     .foregroundColor(themeManager.current.textPrimary)

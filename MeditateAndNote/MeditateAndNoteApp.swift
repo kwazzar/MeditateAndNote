@@ -13,6 +13,7 @@ struct MeditateAndNoteApp: App {
     @State private var router = Router(level: 0, identifierTab: nil)
     @State private var container = AppContainer.shared
     @State private var themeManager = ThemeManager(entitlements: AppContainer.shared.subscriptionManager)
+    @State private var languageManager = LanguageManager.shared
 
     init() {
         // The config is gitignored on this public repo, so a clone without it
@@ -27,6 +28,9 @@ struct MeditateAndNoteApp: App {
     var body: some Scene {
         WindowGroup {
             RootContainer()
+                .id(languageManager.resolvedCode)
+                .environment(\.locale, languageManager.locale)
+                .environment(languageManager)
                 .environment(router)
                 .environment(\.appContainer, container)
                 .environment(themeManager)

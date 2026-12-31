@@ -242,29 +242,25 @@ final class NoteEditorViewModel {
 
     /// Accept a suggestion.
     func acceptSuggestion(_ suggestion: AISuggestion) async {
-        guard let vm = aiDraftViewModel else { return }
-        let session = vm.sessions.first!
+        guard let vm = aiDraftViewModel, let session = vm.sessions.first else { return }
         await vm.accept(suggestion, from: session)
     }
 
     /// Reject an accepted suggestion back to pending.
     func rejectSuggestion(_ suggestion: AISuggestion) async {
-        guard let vm = aiDraftViewModel else { return }
-        let session = vm.sessions.first!
+        guard let vm = aiDraftViewModel, let session = vm.sessions.first else { return }
         await vm.reject(suggestion, from: session)
     }
 
     /// Accept all pending suggestions.
     func acceptAllSuggestions() async {
-        guard let vm = aiDraftViewModel else { return }
-        let session = vm.sessions.first!
+        guard let vm = aiDraftViewModel, let session = vm.sessions.first else { return }
         await vm.acceptAll(from: session)
     }
 
     /// Transfer all accepted suggestions into the note body.
     func transferAccepted() {
-        guard let vm = aiDraftViewModel else { return }
-        let session = vm.sessions.first!
+        guard let vm = aiDraftViewModel, let session = vm.sessions.first else { return }
         vm.transferAccepted(from: session)
         aiDraftViewModel = nil
     }

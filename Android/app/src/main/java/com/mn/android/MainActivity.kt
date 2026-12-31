@@ -122,6 +122,10 @@ import com.mn.android.presentation.theme.ui.rememberMnThemeManager
  */
 class MainActivity : ComponentActivity() {
 
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.mn.android.infrastructure.persistence.local.settings.AppLocale.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // The Play billing sheet needs a foreground activity.

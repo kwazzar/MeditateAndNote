@@ -220,7 +220,7 @@ private struct BreakPatternCard: View {
                 ForEach(heatmap.days.indices, id: \.self) { index in
                     let day = heatmap.days[index]
                     HStack(spacing: 8) {
-                        Text(day.name)
+                        Text(LocalizedStringKey(day.name))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(themeManager.current.textSecondary)
                             .frame(width: 32, alignment: .leading)

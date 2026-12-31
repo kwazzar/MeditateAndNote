@@ -177,7 +177,8 @@ struct StreakDetailView: View {
 
     private var weekdaySymbols: [String] {
         var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "en_US")
+        // shortcut: system locale, not the in-app language override (see ReminderSettingsSection).
+        calendar.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
         let symbols = calendar.veryShortWeekdaySymbols
         let first = calendar.firstWeekday - 1
         return (0..<7).map { symbols[($0 + first) % symbols.count] }
@@ -185,6 +186,7 @@ struct StreakDetailView: View {
 
     private var monthTitle: String {
         let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
         formatter.dateFormat = "MMMM yyyy"
         return formatter.string(from: Date())
     }
@@ -241,7 +243,7 @@ private struct StatColumn: View {
                 .contentTransition(.numericText())
                 .animation(.snappy, value: value)
 
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.caption)
                 .foregroundStyle(themeManager.current.textSecondary)
         }

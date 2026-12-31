@@ -309,7 +309,7 @@ struct PatternDetailRow: View {
                 .foregroundColor(themeManager.current.textSecondary)
                 .frame(width: 20)
 
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.body)
                 .foregroundColor(themeManager.current.textPrimary)
 

@@ -15,7 +15,12 @@ struct ReminderSettingsSection: View {
     @State private var weekdays: Set<Int> = Set(1...7)
     @State private var authorizationChecked = false
 
-    private static let weekdaySymbols = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]
+    // shortcut: calendar locale follows the system language, not the in-app override — upgrade to LanguageManager locale if that ever matters here.
+    private static var weekdaySymbols: [String] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en")
+        return calendar.veryShortWeekdaySymbols
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -186,7 +191,7 @@ struct ReminderSettingsSection: View {
             Image(systemName: icon)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundColor(themeManager.current.streakActiveMeditation)
-            Text(title)
+            Text(LocalizedStringKey(title))
                 .font(.headline)
                 .foregroundColor(themeManager.current.textPrimary)
         }

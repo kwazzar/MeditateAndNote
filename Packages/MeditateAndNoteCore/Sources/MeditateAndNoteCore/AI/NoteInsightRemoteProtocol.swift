@@ -28,14 +28,20 @@ public enum NoteInsightRemoteProtocol {
     // MARK: - Prompt
 
     /// The instructions the model gets before the notes.
-    public static func systemInstructions() -> String {
-        """
+    public static func systemInstructions(languageCode: String = "en") -> String {
+        let base = """
         You analyze reflective journaling notes. For each note return up to 3 \
         single-word theme labels, a one-sentence summary under 140 characters, \
         and up to 3 lowercase tag suggestions. Never invent personal facts. \
         Reply with a JSON object only: \
         {"insights": [{"noteID": "<uuid>", "themes": ["calm"], "summary": "...", "tags": ["calm"]}]}
         """
+        let lang = switch languageCode {
+        case "uk": "Respond in Ukrainian."
+        case "ru": "Respond in Russian."
+        default: "Respond in English."
+        }
+        return "\(base) \(lang)"
     }
 
     /// The user message: the notes, one block each, so the model can match an

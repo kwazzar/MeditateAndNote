@@ -28,7 +28,7 @@ private final class StubNoteInsightProvider: NoteInsightProvidable, @unchecked S
 }
 
 private final class StubNoteInsightManager: NoteInsightManageable {
-    func refresh(notes: [Note]) async {}
+    func refresh(notes: [Note], languageCode: String = "en") async {}
     func deleteInsights(for noteID: NoteID) async {}
     func scheduleRefresh() async {}
     func refreshNow() async {}

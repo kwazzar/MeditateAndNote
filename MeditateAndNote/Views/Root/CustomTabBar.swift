@@ -43,7 +43,7 @@ struct CustomTabBar: View {
             VStack(spacing: 4) {
                 Image(systemName: systemImage)
                     .font(.system(size: 22, weight: .semibold))
-                Text(title)
+                Text(LocalizedStringKey(title))
                     .font(.caption)
                     .lineLimit(1)
                     .minimumScaleFactor(0.9)

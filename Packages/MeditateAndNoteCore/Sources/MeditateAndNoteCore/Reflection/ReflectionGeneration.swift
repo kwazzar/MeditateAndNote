@@ -20,6 +20,8 @@ public struct ReflectionGenerationRequest: Codable, Hashable, Sendable {
     public let messages: [ReflectionMessage]
     public let toolTraces: [ReflectionToolTrace]
     public let modelFollowUpCount: Int
+    /// Language code for AI response (en/uk/ru). Default en for backward compat.
+    public let languageCode: String
 
     public init(
         conversationID: UUID,
@@ -27,7 +29,8 @@ public struct ReflectionGenerationRequest: Codable, Hashable, Sendable {
         mode: ReflectionGenerationMode,
         messages: [ReflectionMessage],
         toolTraces: [ReflectionToolTrace],
-        modelFollowUpCount: Int
+        modelFollowUpCount: Int,
+        languageCode: String = "en"
     ) {
         self.conversationID = conversationID
         self.snapshot = snapshot
@@ -35,6 +38,22 @@ public struct ReflectionGenerationRequest: Codable, Hashable, Sendable {
         self.messages = messages
         self.toolTraces = toolTraces
         self.modelFollowUpCount = modelFollowUpCount
+        self.languageCode = languageCode.isEmpty ? "en" : languageCode
+    }
+
+    // Backward-compatible decode for stored requests without languageCode.
+    private enum CodingKeys: String, CodingKey {
+        case conversationID, snapshot, mode, messages, toolTraces, modelFollowUpCount, languageCode
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        conversationID = try c.decode(UUID.self, forKey: .conversationID)
+        snapshot = try c.decode(ReflectionMeditationSnapshot.self, forKey: .snapshot)
+        mode = try c.decode(ReflectionGenerationMode.self, forKey: .mode)
+        messages = try c.decode([ReflectionMessage].self, forKey: .messages)
+        toolTraces = try c.decode([ReflectionToolTrace].self, forKey: .toolTraces)
+        modelFollowUpCount = try c.decode(Int.self, forKey: .modelFollowUpCount)
+        languageCode = try c.decodeIfPresent(String.self, forKey: .languageCode) ?? "en"
     }
 }
 

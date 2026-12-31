@@ -23,5 +23,5 @@ public protocol NoteAnalyzer: Sendable {
     /// Produce one insight per analyzable note (notes without any text
     /// are skipped). Throws NoteAnalysisError.insufficientData when
     /// nothing is analyzable.
-    func analyze(notes: [Note]) async throws -> [NoteInsight]
+    func analyze(notes: [Note], languageCode: String) async throws -> [NoteInsight]
 }

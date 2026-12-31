@@ -28,7 +28,7 @@ struct WeekdayHeatmapView: View {
                                     .opacity(appeared ? 1 : 0)
                             )
 
-                        Text(day.shortName)
+                        Text(LocalizedStringKey(day.shortName))
                             .font(.system(size: 10, weight: .medium))
                             .foregroundStyle(themeManager.current.textSecondary)
                     }
