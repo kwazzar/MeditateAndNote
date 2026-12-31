@@ -1,12 +1,12 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <!-- StreakHeaderView: "1 day" / "n days" -->
+    
     <plurals name="streak_days">
         <item quantity="one">day</item>
         <item quantity="other">days</item>
     </plurals>
 
-    <!-- TimeMeditationSheet: "1 minute" / "n minutes" -->
+    
     <plurals name="minutes">
         <item quantity="one">1 minute</item>
         <item quantity="other">%d minutes</item>
@@ -18,10 +18,10 @@
     <string name="share_app_hint">Send the app to a friend</string>
     <string name="share_app_message">Try MeditateAndNote — download it here: %1$s</string>
     <string name="meditate">Meditate</string>
-    <!-- CustomTabBar label for the meditations tab (iOS: "Meditations") -->
+    
     <string name="meditations">Meditations</string>
 
-    <!-- MeditateSelect (iOS MeditateSelectView + MeditationCard) -->
+    
     <string name="meditate_title_fallback">Meditation Session</string>
     <string name="meditate_subtitle_ready">Ready to begin your journey</string>
     <string name="meditate_subtitle_choose">Choose your path to inner peace</string>
@@ -33,14 +33,14 @@
     <string name="no_meditations_available">No Meditations Available</string>
     <string name="check_back_later">Check back later for guided meditation sessions</string>
 
-    <!-- DayCellView accessibility, matching the iOS labels: "Mo: completed" etc. -->
+    
     <string name="day_cell_description">%1$s: %2$s</string>
     <string name="day_cell_completed">completed</string>
     <string name="day_cell_meditation_only">meditation done, note missing</string>
     <string name="day_cell_note_only">note done, meditation missing</string>
     <string name="day_cell_empty">no activity</string>
 
-    <!-- NoteMenu -->
+    
     <string name="search_notes_hint">Search notes...</string>
     <string name="clear_search">Clear search</string>
     <string name="add_note">Add Note</string>
@@ -48,13 +48,13 @@
     <string name="notes">Notes</string>
     <string name="home">Home</string>
 
-    <!-- NoteMenu insights (NoteInsightsSection) -->
+    
     <string name="note_insights_title">✨ Insights</string>
     <string name="note_insights_refresh">Refresh insights</string>
     <string name="note_insights_loading">Loading insights…</string>
     <string name="note_insights_error">Could not refresh insights</string>
 
-    <!-- NoteEditor AI draft bar -->
+    
     <string name="ai_draft_button">AI draft</string>
     <string name="ai_draft_generating">Generating suggestions…</string>
     <string name="ai_draft_proposals">Proposals</string>
@@ -70,7 +70,7 @@
     <string name="ai_draft_failed">Could not generate suggestions</string>
     <string name="ai_draft_no_provider">Set the AI provider in Settings to use AI drafts</string>
 
-    <!-- Settings: AI draft provider -->
+    
     <string name="ai_settings_title">AI drafts</string>
     <string name="ai_settings_summary">Provider for the AI draft suggestions</string>
     <string name="ai_settings_privacy">Drafts send the note text to the provider.</string>
@@ -81,7 +81,7 @@
     <string name="ai_settings_save">Save</string>
     <string name="ai_settings_saved">Saved</string>
 
-    <!-- NoteEditor -->
+    
     <string name="note_title_hint">Title</string>
     <string name="note_body_hint">Start writing...</string>
     <string name="back">Back</string>
@@ -124,19 +124,19 @@
     <string name="note_only_sub">Meditate today to complete the streak day.</string>
     <string name="no_activity_sub">Neither a meditation nor a note was logged.</string>
 
-    <!-- Streak insights (InsightsSection) -->
+    
     <string name="insights">Insights</string>
     <string name="recommendations">Recommendations</string>
     <string name="reminder_alert_title">Set Reminder</string>
 
-    <!-- Settings sections (SettingsView) -->
+    
     <string name="meditation_animation">Meditation Animation</string>
     <string name="animation_rings">Rings</string>
     <string name="animation_path">Path</string>
     <string name="app_theme">App Theme</string>
     <string name="meditation_sound_volume">Meditation Sound Volume</string>
 
-    <!-- Hardcoded literals moved out of the presentation layer. -->
+    
     <string name="app_title">Meditate &amp; Note</string>
     <string name="close">Close</string>
     <string name="select_duration">Select Duration</string>
@@ -180,7 +180,7 @@
     <string name="number_format">%1$d</string>
     <string name="load_failed">Failed: %1$s</string>
 
-    <!-- Reading tab + reader -->
+    
     <string name="reading">Reading</string>
     <string name="library">Library</string>
     <string name="library_hint">Import and read .fb2, .epub or .txt books</string>
@@ -200,7 +200,7 @@
     <string name="reader_paper_sepia">Sepia</string>
     <string name="reader_paper_dark">Dark</string>
     <string name="reader_page_format">%1$d / %2$d</string>
-    <!-- Reader: contents, bookmarks, highlights -->
+    
     <string name="reader_contents">Contents</string>
     <string name="reader_bookmarks">Bookmarks</string>
     <string name="reader_marks_empty">No bookmarks yet. Long-press a line to highlight it.</string>
@@ -216,7 +216,7 @@
     <string name="reader_go_to_page">Go to page</string>
     <string name="go">Go</string>
 
-    <!-- Paywall (PaywallView) -->
+    
     <string name="paywall_title">Meditate &amp; Note Pro</string>
     <string name="paywall_subtitle">Unlock everything on your journey</string>
     <string name="paywall_benefit_themes">All premium themes</string>
@@ -234,14 +234,14 @@
     <string name="paywall_error_purchase">Purchase failed. Please try again.</string>
     <string name="paywall_error_restore">Restore failed. Please try again.</string>
 
-    <!-- Settings subscription section (SubscriptionSection) -->
+    
     <string name="subscription_upgrade">Upgrade to Pro</string>
     <string name="subscription_pro_active">Pro Active</string>
     <string name="subscription_unlock_all">Unlock all features</string>
     <string name="subscription_plans_hint">One-time and auto-renewing subscriptions</string>
     <string name="subscription_manage_hint">Manage your subscription in Google Play</string>
 
-    <!-- Debug-only paywall bypass (debug builds only) -->
+    
     <string name="paywall_bypass">Pro without purchase</string>
     <string name="paywall_bypass_hint">DEBUG only — skips the paywall</string>
-</resources>
+<string name="language_description">Choose app language</string></resources>

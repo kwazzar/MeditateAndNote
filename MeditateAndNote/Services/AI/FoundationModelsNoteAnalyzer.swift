@@ -32,24 +32,24 @@ struct FoundationModelsNoteAnalyzer: NoteAnalyzer {
         true
     }
 
-    func analyze(notes: [Note]) async throws -> [NoteInsight] {
+    func analyze(notes: [Note], languageCode: String = "en") async throws -> [NoteInsight] {
         guard #available(iOS 26.0, *) else {
-            return try await fallback.analyze(notes: notes)
+            return try await fallback.analyze(notes: notes, languageCode: languageCode)
         }
         #if canImport(FoundationModels)
         guard systemModelAvailable() else {
-            return try await fallback.analyze(notes: notes)
+            return try await fallback.analyze(notes: notes, languageCode: languageCode)
         }
         do {
-            return try await generate(notes: notes)
+            return try await generate(notes: notes, languageCode: languageCode)
         } catch let error as NoteAnalysisError {
             throw error
         } catch {
             logger.error("Foundation Models analysis failed, using heuristic — \(error.localizedDescription)")
-            return try await fallback.analyze(notes: notes)
+            return try await fallback.analyze(notes: notes, languageCode: languageCode)
         }
         #else
-        return try await fallback.analyze(notes: notes)
+        return try await fallback.analyze(notes: notes, languageCode: languageCode)
         #endif
     }
 
@@ -73,7 +73,7 @@ struct FoundationModelsNoteAnalyzer: NoteAnalyzer {
     /// back by UUID string; anything unparseable falls back per-note to the
     /// heuristic so one bad row never discards the whole batch.
     @available(iOS 26.0, *)
-    private func generate(notes: [Note]) async throws -> [NoteInsight] {
+    private func generate(notes: [Note], languageCode: String) async throws -> [NoteInsight] {
         let analyzable = notes.filter { !HeuristicNoteAnalyzer.combinedText(of: $0).isEmpty }
         guard !analyzable.isEmpty else {
             throw NoteAnalysisError.insufficientData
@@ -83,12 +83,12 @@ struct FoundationModelsNoteAnalyzer: NoteAnalyzer {
         let session = LanguageModelSession(
             model: .default,
             tools: [],
-            instructions: NoteInsightRemoteProtocol.systemInstructions()
+            instructions: NoteInsightRemoteProtocol.systemInstructions(languageCode: languageCode)
         )
         let response = try await session.respond(to: NoteInsightRemoteProtocol.batchPrompt(for: batch))
         let parsed = NoteInsightRemoteProtocol.insights(from: response.content, notes: batch)
         guard !parsed.isEmpty else {
-            return try await fallback.analyze(notes: notes)
+            return try await fallback.analyze(notes: notes, languageCode: languageCode)
         }
         return parsed
     }

@@ -198,10 +198,15 @@ struct FoundationModelsAIDraftService: AIDraftService {
             Ask reflective questions that help them start — never write the note for them.
             """
         }
+        let lang = switch prompt.languageCode {
+        case "uk": "Respond in Ukrainian."
+        case "ru": "Respond in Russian."
+        default: "Respond in English."
+        }
 
         return """
         You are a reflective journaling assistant in an app called MeditateAndNote. \
-        \(body) Never invent personal facts. Keep each suggestion under 140 characters.
+        \(body) Never invent personal facts. Keep each suggestion under 140 characters. \(lang)
 
         Respond with ONLY a single JSON object and nothing else — no markdown, no \
         explanations, no reasoning or inner monologue before or after. Use exactly \

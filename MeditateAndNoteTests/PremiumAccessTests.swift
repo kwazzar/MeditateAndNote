@@ -375,7 +375,7 @@ final class PremiumAccessTests: XCTestCase {
 /// Drafts double that always answers with the quota wall.
 private struct ExhaustedDrafts: AIDraftProvidable, AIDraftManageable {
     func session(for noteID: NoteID) async throws -> AIDraftSession? { nil }
-    func startDraft(noteID: NoteID, instructions: String, context: NoteContent) async throws -> AIDraftSession {
+    func startDraft(noteID: NoteID, instructions: String, context: NoteContent, languageCode: String = "en") async throws -> AIDraftSession {
         throw AIDraftError.freeQuotaExhausted
     }
     func regenerate(sessionID: UUID) async throws -> AIDraftSession { throw AIDraftError.noContext }
@@ -423,7 +423,7 @@ private struct CountingAnalyzer: NoteAnalyzer {
         notes.map { NoteInsight(noteID: $0.id, summary: "summary") }
     }
 
-    func analyze(notes: [Note]) async throws -> [NoteInsight] {
+    func analyze(notes: [Note], languageCode: String = "en") async throws -> [NoteInsight] {
         onAnalyze()
         return suggestFallback(for: notes)
     }

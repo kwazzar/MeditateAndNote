@@ -21,7 +21,7 @@ final class NoteInsightManagerTests: XCTestCase {
             notes.map { NoteInsight(noteID: $0.id, summary: "summary") }
         }
 
-        func analyze(notes: [Note]) async throws -> [NoteInsight] {
+        func analyze(notes: [Note], languageCode: String = "en") async throws -> [NoteInsight] {
             if let result { return try result.get() }
             return suggestFallback(for: notes)
         }
