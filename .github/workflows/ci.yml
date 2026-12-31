@@ -34,11 +34,13 @@ jobs:
             exit 1
           fi
           echo "simulator: $DEVICE"
+          # Benchmarks target uses FoundationModels API only in Xcode 26.6+; runner has 26.3
           xcodebuild test \
             -project MeditateAndNote.xcodeproj \
             -scheme MeditateAndNote \
             -destination "id=$DEVICE" \
             -only-testing:MeditateAndNoteTests \
+            -skip-testing:ReflectionBenchmarkKit \
             -resultBundlePath TestResults.xcresult
 
       - name: Upload the test results
@@ -98,6 +100,21 @@ jobs:
           git fetch -q --depth 1 origin d6ff36cf80775e3088f548df98e675d6277a0a6c
           git checkout -q FETCH_HEAD
           ./gradlew :SwiftKitCore:jar -PswiftkitVersion=d6ff36c
+
+      - name: Generate JNI bindings (jextract)
+        run: |
+          cd /Users/runner/work/MeditateAndNote/MeditateAndNote/Packages/MeditateAndNoteCore
+          /Users/runner/Developer/swift-java/.build/arm64-apple-macosx/release/swift-java jextract \
+            --mode jni \
+            --swift-module MeditateAndNoteCore \
+            --java-package com.mn.core \
+            --input-swift Sources/MeditateAndNoteCore \
+            --output-swift .generated/swift \
+            --output-java .generated/java
+          echo "Generated swift files:"
+          ls -la .generated/swift/ || true
+          echo "Generated java files:"
+          ls -la .generated/java/ || true
 
       - name: Build and test
         env:
