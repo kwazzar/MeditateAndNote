@@ -36,7 +36,6 @@ import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -61,8 +60,6 @@ import com.mn.android.R
 import com.mn.android.domain.theme.model.MainTheme
 import com.mn.android.application.container.AppContainer
 import com.mn.android.domain.settings.AnimationStyle
-import com.mn.android.domain.settings.AnimationStyleStore
-import com.mn.android.domain.settings.SoundVolumeStore
 import com.mn.android.presentation.theme.ui.LocalMnThemeManager
 import com.mn.android.presentation.theme.ui.MnTheme
 import com.mn.android.presentation.theme.ui.MnVolumeSlider

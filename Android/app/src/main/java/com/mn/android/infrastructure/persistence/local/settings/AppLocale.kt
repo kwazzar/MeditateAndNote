@@ -7,7 +7,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.Build
 import android.os.LocaleList
-import androidx.appcompat.app.AppCompatDelegate
+import java.util.Locale
 import com.mn.android.domain.settings.AppLanguage
 
 /**
@@ -53,7 +53,7 @@ object AppLocale {
      * Call this in `attachBaseContext` of Application and Activity.
      */
     @SuppressLint("ApplySharedPref")
-    fun wrap(context: Context, selection: AppLanguage = SYSTEM): Context {
+    fun wrap(context: Context, selection: AppLanguage = AppLanguage.SYSTEM): Context {
         return when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
                 val locale = if (selection.tag != null) Locale(selection.tag) else Locale.getDefault()
