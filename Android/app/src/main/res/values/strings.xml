@@ -245,4 +245,4 @@
     
     <string name="paywall_bypass">Pro without purchase</string>
     <string name="paywall_bypass_hint">DEBUG only — skips the paywall</string>
-<string name="language_description">Choose app language</string></resources>
+<string name="language_description">Choose app language</string><string name="language">Language</string></resources>

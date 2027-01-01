@@ -69,7 +69,6 @@ import com.mn.android.domain.settings.AppLanguage
 import com.mn.android.domain.settings.ReminderSettings
 import com.mn.android.infrastructure.persistence.local.settings.AppLocaleStore
 import com.mn.android.presentation.settings.viewmodel.SettingsViewModel
-import com.mn.android.presentation.settings.ui.SettingsSections.LanguageSection
 
 import com.mn.android.application.subscription.SubscriptionScope
 import com.mn.android.domain.subscription.Entitlement
@@ -251,9 +250,9 @@ fun SettingsScreen(
                 AIDraftSettingsSection()
 
                 LanguageSection(
-                    context = LocalContext.current,
+                    context = context,
                     onLanguageChange = { lang ->
-                        AppLocaleStore.set(LocalContext.current, lang)
+                        AppLocaleStore.set(context, lang)
                     },
                 )
 
