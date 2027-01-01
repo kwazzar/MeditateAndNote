@@ -320,9 +320,9 @@ internal fun LanguageSection(
     val selected = remember { mutableStateOf(AppLocaleStore.selected(context)) }
     SectionCard {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SectionHeader(stringResource(R.string.language), Icons.Filled.Language)
+            SectionHeader("Language", Icons.Filled.Language)
             Text(
-                stringResource(R.string.language_description),
+                "Choose your preferred language for the app interface.",
                 color = MnTheme.textSecondary,
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.fillMaxWidth(),
@@ -341,11 +341,19 @@ internal fun LanguageSection(
                             activity.recreate()
                         },
                         label = { Text(lang.displayName) },
-                        colors = FilterChipDefaults.colors(
+                        colors = androidx.compose.material3.FilterChipColors(
                             selectedContainerColor = MnTheme.streakActiveMeditation.copy(alpha = 0.12f),
                             unselectedContainerColor = MnTheme.toolbarBackground,
                             selectedLabelColor = MnTheme.streakActiveMeditation,
                             unselectedLabelColor = MnTheme.textPrimary,
+                            disabledContainerColor = MnTheme.toolbarBackground.copy(alpha = 0.38f),
+                            disabledLabelColor = MnTheme.textPrimary.copy(alpha = 0.38f),
+                            selectedIconColor = MnTheme.streakActiveMeditation,
+                            unselectedIconColor = MnTheme.textSecondary,
+                            disabledIconColor = MnTheme.textSecondary.copy(alpha = 0.38f),
+                            selectedControlBorderColor = MnTheme.streakActiveMeditation,
+                            unselectedControlBorderColor = MnTheme.divider,
+                            disabledControlBorderColor = MnTheme.divider.copy(alpha = 0.38f),
                         ),
                         modifier = Modifier.weight(1f, fill = true),
                     )
