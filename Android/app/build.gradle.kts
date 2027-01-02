@@ -82,6 +82,9 @@ android {
             if (releaseStoreFile != null) {
                 signingConfig = signingConfigs.getByName("release")
             }
+            // Output APK as MeditateAndNote.apk (instead of app-release.apk)
+            // so shared GitHub release link downloads with the right name.
+            outputFileName = "MeditateAndNote.apk"
         }
     }
 
