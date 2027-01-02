@@ -72,6 +72,17 @@
         <!-- The device probes (and their MetricsActivity) live in the debug
              source set, see src/debug/AndroidManifest.xml. -->
 
+        <!-- Shares the installed APK itself (Settings → Share app). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!-- Streak reminder alarms: fires the notification and chains the next
              horizon; reschedules everything after reboot (alarms do not
              survive it, unlike iOS UNCalendarNotificationTrigger). -->
