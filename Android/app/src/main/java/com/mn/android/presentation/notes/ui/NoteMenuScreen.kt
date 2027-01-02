@@ -226,6 +226,21 @@ private fun NotesSearchBar(
     focusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier,
 ) {
+    var isFocused by remember { mutableStateOf(false) }
+    val isActive = isFocused || query.isNotEmpty()
+    // Cheap approximation of iOS `.thickMaterial` (no backdrop blur on Android):
+    // opaque lift of the top gradient stop, so the field reads as a surface
+    // distinct from the page background instead of blending into it.
+    val bg = MnTheme.background
+    val activeContainer = if (MnTheme.colors.isDark) {
+        Color(
+            bg.red + (1f - bg.red) * 0.18f,
+            bg.green + (1f - bg.green) * 0.18f,
+            bg.blue + (1f - bg.blue) * 0.18f,
+        )
+    } else {
+        Color(bg.red * 0.92f, bg.green * 0.92f, bg.blue * 0.92f)
+    }
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -249,14 +264,17 @@ private fun NotesSearchBar(
             focusedTextColor = MnTheme.textPrimary,
             unfocusedTextColor = MnTheme.textPrimary,
             cursorColor = MnTheme.streakActiveMeditation,
-            focusedBorderColor = Color.Transparent,
-            unfocusedBorderColor = Color.Transparent,
-            focusedContainerColor = MnTheme.cardBackground,
-            unfocusedContainerColor = MnTheme.cardBackground,
+            focusedBorderColor = MnTheme.divider,
+            unfocusedBorderColor = MnTheme.divider,
+            focusedContainerColor = activeContainer,
+            unfocusedContainerColor = if (isActive) activeContainer else MnTheme.cardBackground,
         ),
         modifier = modifier
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged { onFocusChange(it.isFocused) },
+            .onFocusChanged {
+                isFocused = it.isFocused
+                onFocusChange(it.isFocused)
+            },
     )
 }
 

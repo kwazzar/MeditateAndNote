@@ -122,8 +122,9 @@ private extension SettingsView {
             sectionHeader("App Theme", icon: "paintpalette.fill")
 
             ForEach(MainTheme.allCases, id: \.self) { theme in
+                let locked = theme.isPremium && !themeManager.isPro
                 Button {
-                    if themeManager.isLocked(theme) {
+                    if locked {
                         container.paywallPresenter.present()
                     } else {
                         themeManager.select(theme)
@@ -151,7 +152,7 @@ private extension SettingsView {
                             Image(systemName: "checkmark")
                                 .font(.system(size: 14, weight: .semibold))
                                 .foregroundColor(themeManager.current.streakActiveMeditation)
-                        } else if themeManager.isLocked(theme) {
+                        } else if locked {
                             Image(systemName: "lock.fill")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundColor(themeManager.current.textSecondary)

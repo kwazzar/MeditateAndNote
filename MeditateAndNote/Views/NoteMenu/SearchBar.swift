@@ -14,6 +14,10 @@ struct SearchBar: View {
     var searchText: Binding<String>
     var focus: FocusState<Bool>.Binding
     var onClose: () -> Void
+
+    private var isActive: Bool {
+        focus.wrappedValue || !searchText.wrappedValue.isEmpty
+    }
     
     var body: some View {
         VStack {
@@ -21,7 +25,7 @@ struct SearchBar: View {
                 TextField(titleSearch, text: searchText)
                     .focused(focus)
                     .padding(10)
-                    .background(.ultraThinMaterial)
+                    .background(isActive ? AnyShapeStyle(.thickMaterial) : AnyShapeStyle(.ultraThinMaterial))
                     .cornerRadius(8)
                     .padding(.horizontal, 2)
                     .innerStroke(cornerRadius: 8,

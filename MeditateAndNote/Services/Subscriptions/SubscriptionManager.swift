@@ -29,7 +29,12 @@ final class SubscriptionManager: SubscriptionProvidable, SubscriptionManageable 
     #if DEBUG
     /// Debug-only switch: the app behaves as if `pro` were active, without a
     /// purchase. Never compiled into a release build.
-    private(set) var isDebugBypassPro = false
+    /// Persisted to UserDefaults so it survives app restarts during development.
+    private(set) var isDebugBypassPro = false {
+        didSet {
+            UserDefaults.standard.set(isDebugBypassPro, forKey: "debugBypassPro")
+        }
+    }
     #endif
 
     var isPremium: Bool { isActive(.pro) }
@@ -38,9 +43,18 @@ final class SubscriptionManager: SubscriptionProvidable, SubscriptionManageable 
         self.service = service
         self.cache = cache
         self.eventBus = eventBus
+        #if DEBUG
+        self.isDebugBypassPro = UserDefaults.standard.bool(forKey: "debugBypassPro")
+        #endif
         let initial = service.isConfigured ? (cache.load() ?? .none) : .none
         self.providerStatus = initial
         self.status = initial
+        #if DEBUG
+        if isDebugBypassPro {
+            publish()
+            eventBus.publish(.subscriptionChanged(status))
+        }
+        #endif
     }
 
     func isActive(_ entitlement: Entitlement) -> Bool {
@@ -112,6 +126,7 @@ final class SubscriptionManager: SubscriptionProvidable, SubscriptionManageable 
         guard enabled != isDebugBypassPro else { return }
         isDebugBypassPro = enabled
         publish()
+        eventBus.publish(.subscriptionChanged(status))
     }
     #endif
 }
