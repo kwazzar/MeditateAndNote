@@ -40,23 +40,18 @@ struct CustomTabBar: View {
         return Button {
             selectedTab = tab
         } label: {
-            VStack(spacing: 4) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 22, weight: .semibold))
-                Text(LocalizedStringKey(title))
-                    .font(.caption)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
-            }
-            .foregroundColor(isSelected ? themeManager.current.accentColor : themeManager.current.textSecondary)
-            .padding(.vertical, 5)
-            .padding(.horizontal, 4)
-            .frame(maxWidth: .infinity)
-            .background(
-                Capsule()
-                    .fill(isSelected ? themeManager.current.accentColor.opacity(0.12) : .clear)
-            )
+            Image(systemName: systemImage)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundColor(isSelected ? themeManager.current.accentColor : themeManager.current.textSecondary)
+                .padding(.vertical, 10)
+                .padding(.horizontal, 4)
+                .frame(maxWidth: .infinity)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? themeManager.current.accentColor.opacity(0.12) : .clear)
+                )
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(LocalizedStringKey(title)))
     }
 }
