@@ -46,17 +46,11 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import java.io.File
 
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -126,7 +120,6 @@ fun SettingsScreen(
     val volume by viewModel.volume.collectAsStateWithLifecycle()
     val animationStyle by viewModel.animationStyle.collectAsStateWithLifecycle()
     var showTimePicker by remember { mutableStateOf(false) }
-    val shareScope = rememberCoroutineScope()
 
 
     val hasPermission =
@@ -291,47 +284,21 @@ fun SettingsScreen(
                     }
                 }
 
-                // "Share app": sends the installed APK itself through the
-                // system share sheet (Telegram, e-mail, Bluetooth, …).
+                // "Share app" mirrors the iOS Settings: a row that opens the
+                // system share sheet with the APK download link.
                 SectionCard {
                     Row(
                         Modifier.fillMaxWidth().clickable {
-                            shareScope.launch {
-                                val uri = withContext(Dispatchers.IO) {
-                                    runCatching {
-                                        val versionName = context.packageManager
-                                            .getPackageInfo(context.packageName, 0).versionName
-                                        val dir = File(context.cacheDir, "shared").apply { mkdirs() }
-                                        val apk = File(dir, "MeditateAndNote-$versionName.apk")
-                                        val source = File(
-                                            context.packageManager
-                                                .getApplicationInfo(context.packageName, 0).sourceDir,
-                                        )
-                                        source.copyTo(apk, overwrite = true)
-                                        FileProvider.getUriForFile(
-                                            context,
-                                            "${context.packageName}.fileprovider",
-                                            apk,
-                                        )
-                                    }.getOrNull()
-                                }
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "application/vnd.android.package-archive"
-                                    if (uri != null) {
-                                        putExtra(Intent.EXTRA_STREAM, uri)
-                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                    } else {
-                                        type = "text/plain"
-                                    }
-                                    putExtra(
-                                        Intent.EXTRA_TEXT,
-                                        context.getString(R.string.share_app_message, AppDownloadUrl),
-                                    )
-                                }
-                                context.startActivity(
-                                    Intent.createChooser(intent, context.getString(R.string.share_app)),
+                            val intent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    context.getString(R.string.share_app_message, AppDownloadUrl),
                                 )
                             }
+                            context.startActivity(
+                                Intent.createChooser(intent, context.getString(R.string.share_app)),
+                            )
                         },
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
