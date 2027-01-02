@@ -88,7 +88,7 @@ private val weekdaySymbols = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
 // nothing to bump per release. Keep the asset filename (app-release.apk) stable.
 // Replace with a Play/App Store link when one exists.
 private const val AppDownloadUrl =
-    "https://github.com/kwazzar/MeditateAndNote/releases/latest/download/app-release.apk"
+    "https://github.com/kwazzar/MeditateAndNote/releases/latest/download/MeditateAndNote.apk"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
