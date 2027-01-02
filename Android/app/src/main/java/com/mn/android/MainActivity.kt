@@ -54,7 +54,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -493,8 +492,8 @@ private fun analyticsScreenName(route: String): String = when {
  * `RoundedRectangle(cornerRadius: 10)` filled with the accent at 12%.
  *
  * iOS paddings: bar `padding(.horizontal, 16)` + `padding(.vertical, 6)`, items
- * `spacing 10`; each item is `VStack(spacing: 4)` of a 22pt semibold icon over a
- * caption label, with its own `padding(.vertical, 6)` / `padding(.horizontal, 16)`.
+ * `spacing 10`; each item is a 26pt semibold icon (labels removed — the label is
+ * kept only as the accessibility content description), `padding(.vertical, 10)`.
  */
 @Composable
 private fun MnTabBar(currentRoute: String?, onSelect: (TabItem) -> Unit) {
@@ -520,7 +519,7 @@ private fun MnTabBar(currentRoute: String?, onSelect: (TabItem) -> Unit) {
             TabBarItems.forEach { tab ->
                 val selected = currentRoute == tab.route
                 val tint = if (selected) MnTheme.accentColor else MnTheme.textSecondary
-                Column(
+                Box(
                     Modifier
                         .weight(1f)
                         .clip(RoundedCornerShape(100.dp))
@@ -529,22 +528,14 @@ private fun MnTabBar(currentRoute: String?, onSelect: (TabItem) -> Unit) {
                             else Color.Transparent
                         )
                         .clickable { onSelect(tab) }
-                        .padding(vertical = 6.dp, horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         tab.icon,
-                        contentDescription = null,
+                        contentDescription = stringResource(tab.labelResourceId),
                         tint = tint,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Text(
-                        stringResource(tab.labelResourceId),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = tint,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
